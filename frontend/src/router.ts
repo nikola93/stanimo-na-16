@@ -16,6 +16,7 @@ export const router = createRouter({
     { path: '/', component: LandingPage },
     { path: '/prijava', component: () => import('./pages/ReportPage.vue'), meta: { title: reportPage.title } },
     { path: reportPage.guide.href, component: () => import('./pages/GuidePage.vue'), meta: { title: reportPage.guide.title } },
+    { path: reportPage.inspections.href, component: () => import('./pages/InspectionsPage.vue'), meta: { title: reportPage.inspections.title } },
     { path: '/slucajevi', component: () => import('./pages/CasesPage.vue'), meta: { title: casesPage.title } },
     // The case page sets its own title once the case is loaded.
     { path: '/slucajevi/:slug', component: () => import('./pages/CasePage.vue'), props: true, meta: { title: casesPage.title } },

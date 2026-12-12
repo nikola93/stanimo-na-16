@@ -6,12 +6,13 @@ export const reportPage = {
   privacy:
     'Prijava je anonimna. Ne tražimo ime, telefon ni imejl. Iz fotografija brišemo lokaciju i podatke o uređaju. Nemojte upisivati lične podatke, svoje ni tuđe.',
   disclaimer: 'Ovo nije zvanična prijava državnoj inspekciji.',
-  // The title is here and not in guidePage.ts, so that the router does not load the whole guide.
+  // The titles are here and not with the rest of their pages, so that the router does not load those pages.
   guide: {
     title: 'Kome se šta prijavljuje',
     href: '/kome-se-prijavljuje',
     label: 'Saznajte kome pišemo na osnovu vaše prijave i kako možete da pišete i sami',
   },
+  inspections: { title: 'Nađite građevinsku inspekciju', href: '/inspekcije' },
   optional: 'nije obavezno',
 
   // Shown only on the GitHub Pages preview.

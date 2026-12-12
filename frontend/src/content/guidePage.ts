@@ -14,6 +14,15 @@ export interface GuideTable {
   rows: GuideRow[]
 }
 
+/** An official address. Without a shared e-mail address, `note` says where to write instead. */
+export interface Contact {
+  title: string
+  email?: string
+  note?: string
+  /** The authority's own page where the address is published. */
+  page: string
+}
+
 const inspectionLaw = 'Zakon o inspekcijskom nadzoru'
 const buildingLaw = 'Zakon o planiranju i izgradnji'
 const criminalCode = 'Krivični zakonik'
@@ -232,7 +241,7 @@ export const guidePage = {
     ways: [
       '**Lično**, na pisarnici organa. Tražite da vam overe primerak koji ostaje vama.',
       '**Poštom**, preporučeno sa povratnicom.',
-      '**Imejlom**, na zvaničnu adresu inspekcije.',
+      '**Imejlom**, na zvaničnu adresu. Spisak je ispod primera.',
     ],
     online: {
       before: 'Republičkim inspekcijama možete da pišete i preko ',
@@ -274,6 +283,97 @@ Prilozi: [spisak fotografija sa datumima]
     copy: 'Kopirajte tekst',
     copied: 'Tekst je kopiran.',
     copyFailed: 'Tekst nije kopiran. Označite ga i kopirajte ručno.',
+  },
+
+  contacts: {
+    id: 'adrese',
+    title: 'Zvanične imejl adrese',
+    text: 'Adrese smo 12. decembra 2026. preuzeli sa zvaničnih stranica. Pre slanja otvorite stranicu organa i proverite da li se adresa promenila.',
+    page: 'Zvanična stranica',
+    groups: [
+      {
+        title: 'Građevinska inspekcija',
+        items: [
+          {
+            title: 'Republička',
+            email: 'inspekcija@mgsi.gov.rs',
+            note: 'Ministarstvo građane upućuje na zvanični onlajn obrazac.',
+            page: 'https://www.mgsi.gov.rs/cir/kontakt/sektor-za-inspekcijski-nadzor',
+          },
+          {
+            title: 'Pokrajinska',
+            email: 'psegs@vojvodina.gov.rs',
+            note: 'Opšta adresa sekretarijata u kom je inspekcija.',
+            page: 'https://www.psegs.vojvodina.gov.rs/kontakt/',
+          },
+          {
+            title: 'Beograd',
+            email: 'inspekcija@beograd.gov.rs',
+            page: 'https://www.beograd.rs/cir/gradska-uprava/a88197/Sekretarijat-za-inspekciju-nadzor-i-komunikaciju.html',
+          },
+          {
+            title: 'Novi Sad',
+            email: 'dispecer@inspekcija.novisad.rs',
+            page: 'https://novisad.rs/gradska-uprava-za-inspektsi-ske-poslove-0',
+          },
+          { title: 'Niš', email: 'UKDIP.Info@gu.ni.rs', page: 'https://www.ni.rs/gradjevinska-inspekcija/' },
+          {
+            title: 'Kragujevac',
+            email: 'inspekcija@kg.org.rs',
+            page: 'https://kragujevac.ls.gov.rs/tekst/2166/gu-za-inspekcijske-poslove-i-komunalnu-miliciju.php',
+          },
+        ],
+        search: 'Pronađite inspekciju svoje opštine ili grada',
+      },
+      {
+        title: 'Druge inspekcije',
+        items: [
+          {
+            title: 'Inspekcija zaštite od požara',
+            note: 'Nismo našli zajedničku adresu. Pišite preko zvaničnog onlajn obrasca.',
+            page: 'https://inspektor.gov.rs/submission',
+          },
+          {
+            title: 'Inspekcija rada',
+            email: 'inspekcija@minrzs.gov.rs',
+            note: 'Na zvaničnoj stranici su i adrese po okruzima.',
+            page: 'https://www.minrzs.gov.rs/sr/kontakt',
+          },
+          {
+            title: 'Prosvetna inspekcija',
+            email: 'prituzbe-prosvetnainspekcija@prosveta.gov.rs',
+            note: 'Adresa ministarstva. Prvo se piše školi, pa prosvetnom inspektoru grada ili opštine.',
+            page: 'https://prosveta.gov.rs/prosvetna-inspekcija/podnosenje-predstavki-prosvetnoj-inspekciji/',
+          },
+          {
+            title: 'Zdravstvena inspekcija',
+            email: 'zdravstvena.inspekcija@zdravlje.gov.rs',
+            page: 'https://inspektor.gov.rs/contact/inspections',
+          },
+        ],
+      },
+      {
+        title: 'Ako inspekcija ne odgovori',
+        items: [
+          {
+            title: 'Upravna inspekcija',
+            email: 'upravni.inspektorat@mduls.gov.rs',
+            page: 'https://mduls.gov.rs/o-ministarstvu/upravna-inspekcija/',
+          },
+          { title: 'Zaštitnik građana', email: 'zastitnik@ombudsman.rs', page: 'https://ombudsman.rs/' },
+          {
+            title: 'Pokrajinski zaštitnik građana',
+            email: 'office@ombudsmanapv.org',
+            page: 'https://www.ombudsmanapv.org/riv/index.php/kontakt.html',
+          },
+          {
+            title: 'Poverenik za informacije od javnog značaja',
+            email: 'office@poverenik.rs',
+            page: 'https://poverenik.rs/kontakt/',
+          },
+        ],
+      },
+    ] as { title: string; items: Contact[]; search?: string }[],
   },
 
   anonymity: {

@@ -5,8 +5,8 @@ import RichText from '../components/RichText.vue'
 import { guidePage as copy } from '../content/guidePage'
 import { reportPage } from '../content/reportPage'
 
-const { options, competence, process, deadlines, silence, petition, anonymity, crime, sources } = copy
-const contents = [process, competence, deadlines, silence, petition, anonymity, crime]
+const { options, competence, process, deadlines, silence, petition, contacts, anonymity, crime, sources } = copy
+const contents = [process, competence, deadlines, silence, petition, contacts, anonymity, crime]
 
 const copyStatus = ref('')
 
@@ -122,6 +122,38 @@ async function copyLetter() {
           <button type="button" class="button" @click="copyLetter">{{ petition.copy }}</button>
           <p role="status" class="text-lg font-bold empty:hidden">{{ copyStatus }}</p>
         </div>
+      </section>
+
+      <section :id="contacts.id" class="pt-8">
+        <h2>{{ contacts.title }}</h2>
+        <p class="mt-5 text-lg leading-relaxed">{{ contacts.text }}</p>
+        <template v-for="group in contacts.groups" :key="group.title">
+          <h3 class="mt-10 text-2xl">{{ group.title }}</h3>
+          <ul class="border-ink mt-4 border-t-2 text-lg leading-snug">
+            <li v-for="contact in group.items" :key="contact.title" class="border-ink/25 gap-x-6 border-b py-5 sm:grid sm:grid-cols-[2fr_3fr]">
+              <div>
+                <p class="font-bold">{{ contact.title }}</p>
+                <a
+                  :href="contact.page"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-ink-soft mt-1.5 inline-block text-base underline underline-offset-4 hover:decoration-2"
+                  >{{ contacts.page }}<span class="sr-only">: {{ contact.title }} {{ copy.newTab }}</span></a
+                >
+              </div>
+              <div class="mt-3 sm:mt-0">
+                <a
+                  v-if="contact.email"
+                  :href="`mailto:${contact.email}`"
+                  class="font-semibold wrap-anywhere underline decoration-2 underline-offset-4 hover:decoration-4"
+                  >{{ contact.email.split('@')[0] }}@<wbr />{{ contact.email.split('@')[1] }}</a
+                >
+                <p v-if="contact.note" :class="{ 'mt-1.5': contact.email }">{{ contact.note }}</p>
+              </div>
+            </li>
+          </ul>
+          <RouterLink v-if="group.search" :to="reportPage.inspections.href" class="button mt-6">{{ group.search }}</RouterLink>
+        </template>
       </section>
 
       <section v-for="section in [anonymity, crime]" :id="section.id" :key="section.id" class="pt-8">
