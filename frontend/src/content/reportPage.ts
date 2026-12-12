@@ -6,6 +6,12 @@ export const reportPage = {
   privacy:
     'Prijava je anonimna. Ne tražimo ime, telefon ni imejl. Iz fotografija brišemo lokaciju i podatke o uređaju. Nemojte upisivati lične podatke, svoje ni tuđe.',
   disclaimer: 'Ovo nije zvanična prijava državnoj inspekciji.',
+  // The title is here and not in guidePage.ts, so that the router does not load the whole guide.
+  guide: {
+    title: 'Kome se šta prijavljuje',
+    href: '/kome-se-prijavljuje',
+    label: 'Saznajte kome se i kako podnosi zvanična prijava',
+  },
   optional: 'nije obavezno',
 
   // Shown only on the GitHub Pages preview.

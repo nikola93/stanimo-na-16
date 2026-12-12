@@ -1,0 +1,363 @@
+// Copy for the guide to official reports at /kome-se-prijavljuje.
+// Every legal claim was checked against the laws listed in `sources` on 12 December 2026.
+
+/** `law` is the article a row is based on. The cells follow `columns`, without the first one. */
+export interface GuideRow {
+  title: string
+  law?: string
+  cells: string[]
+}
+
+export interface GuideTable {
+  caption: string
+  columns: string[]
+  rows: GuideRow[]
+}
+
+const inspectionLaw = 'Zakon o inspekcijskom nadzoru'
+const buildingLaw = 'Zakon o planiranju i izgradnji'
+const criminalCode = 'Krivični zakonik'
+
+export const guidePage = {
+  intro: 'Kako zvanična prijava stiže do inspektora, šta on mora da uradi i šta možete vi ako odgovora nema.',
+  danger: 'Ako preti trenutna opasnost, udaljite se, upozorite druge i pozovite vatrogasce na 193.',
+  contents: 'Na ovoj stranici',
+  newTab: '(otvara se u novom tabu)',
+
+  competence: {
+    id: 'nadleznost',
+    title: 'Ko je nadležan',
+    paragraphs: [
+      'Za bezbednost zgrade koja se koristi nadležna je **građevinska inspekcija**. Ona može da naloži popravku ili da zabrani korišćenje objekta dok se nedostaci ne otklone.',
+      'Kojoj građevinskoj inspekciji pišete zavisi od toga ko izdaje dozvolu za takav objekat.',
+    ],
+    table: {
+      caption: 'Nadležna građevinska inspekcija prema vrsti objekta',
+      columns: ['Objekat', 'Kome pišete'],
+      rows: [
+        {
+          title: 'Većina škola, vrtića, domova zdravlja, bolnica i drugih javnih objekata',
+          law: `${buildingLaw}, čl. 134 i 172`,
+          cells: ['Građevinskoj inspekciji **grada ili opštine**'],
+        },
+        {
+          title:
+            'Železničke stanice i pruge, državni putevi, aerodromi, bolnice sa više od 500 kreveta, stadioni sa 20.000 i više mesta, objekti viši od 50 metara i kulturna dobra od izuzetnog značaja',
+          law: `${buildingLaw}, čl. 133 i 172`,
+          cells: ['**Republičkoj** građevinskoj inspekciji, u ministarstvu nadležnom za građevinarstvo'],
+        },
+        {
+          title: 'Isti ti objekti, kada su u celini na teritoriji Vojvodine',
+          law: `${buildingLaw}, čl. 134 i 172`,
+          cells: ['**Pokrajinskoj** građevinskoj inspekciji'],
+        },
+      ],
+    } satisfies GuideTable,
+    unsure: 'Ako niste sigurni, pišite svima koji dolaze u obzir i u prijavi navedite kome ste je sve poslali.',
+    othersTitle: 'Kada pišete i drugoj inspekciji',
+    others: {
+      caption: 'Druge inspekcije prema vrsti problema',
+      columns: ['Problem', 'Kome pišete'],
+      rows: [
+        {
+          title: 'Instalacije koje mogu da izazovu požar, zakrčeni izlazi, neispravna oprema za gašenje',
+          law: 'Zakon o zaštiti od požara, čl. 73 i 78',
+          cells: ['Inspekciji zaštite od požara, u Ministarstvu unutrašnjih poslova'],
+        },
+        {
+          title: 'Opasnost za ljude koji u objektu rade',
+          law: 'Zakon o bezbednosti i zdravlju na radu, čl. 91',
+          cells: ['Inspekciji rada'],
+        },
+        {
+          title: 'Škola ili vrtić ne sprovodi mere za bezbednost dece',
+          law: 'Zakon o osnovama sistema obrazovanja i vaspitanja, čl. 108 i 169',
+          cells: ['Prosvetnoj inspekciji'],
+        },
+        {
+          title: 'Prostorije bolnice ili doma zdravlja ne ispunjavaju propisane uslove',
+          law: 'Zakon o zdravstvenoj zaštiti, čl. 35 i 247',
+          cells: ['Zdravstvenoj inspekciji'],
+        },
+      ],
+    } satisfies GuideTable,
+  },
+
+  petition: {
+    id: 'predstavka',
+    title: 'Kako se piše prijava',
+    paragraphs: [
+      'Zvanična prijava inspekciji zove se **predstavka**. Može da je podnese svako, a zakon ne propisuje obrazac.',
+      'Prijava na našem sajtu ne zamenjuje predstavku. Zakonski rokovi počinju da teku tek kada predstavka stigne inspekciji.',
+    ],
+    waysTitle: 'Kako da je predate',
+    ways: [
+      '**Lično**, na pisarnici organa. Tražite da vam overe primerak koji ostaje vama.',
+      '**Poštom**, preporučeno sa povratnicom.',
+      '**Imejlom**, na zvaničnu adresu inspekcije.',
+    ],
+    online: {
+      before: 'Republičkim inspekcijama možete da pišete i preko ',
+      label: 'zvaničnog onlajn obrasca',
+      href: 'https://inspektor.gov.rs/submission',
+      after: '.',
+    },
+    proof: 'Sačuvajte dokaz o prijemu. Od tog datuma se računaju rokovi.',
+    partsTitle: 'Šta treba da sadrži',
+    parts: [
+      'Naziv inspekcije kojoj pišete.',
+      'Vaše ime i adresu ili imejl, da bi mogli da vam odgovore.',
+      'Naziv i tačnu adresu objekta.',
+      'Šta se vidi, gde tačno, od kada i da li se pogoršava. Pišite činjenice, bez zaključaka o krivici.',
+      'Zašto je opasno i ko objekat koristi, na primer deca ili pacijenti.',
+      'Fotografije sa datumima, ranije prijave i odgovore na njih.',
+      'Šta tražite: hitan vanredni nadzor i obaveštenje o tome šta je urađeno.',
+    ],
+    incomplete: 'Ako predstavka nije jasna, inspekcija traži da je dopunite. Za to imate 8 dana, inače se smatra da ste odustali.',
+    letterTitle: 'Primer koji možete da prekopirate',
+    letterHint: 'Delove u uglastim zagradama zamenite svojim podacima.',
+    letter: `[Naziv inspekcije]
+[Adresa inspekcije]
+
+Predmet: Predstavka i zahtev za hitan vanredni inspekcijski nadzor objekta [naziv i adresa]
+
+Na osnovu člana 6. stav 4. i člana 18. Zakona o inspekcijskom nadzoru i čl. 175, 178. i 179. Zakona o planiranju i izgradnji podnosim predstavku zbog stanja objekta [naziv], [adresa].
+
+Dana [datum] primećeno je sledeće: [šta se vidi, gde tačno i da li se pogoršava]. Objekat svakodnevno koristi [ko i koliko ljudi]. Smatram da postoji neposredna opasnost po život i zdravlje ljudi.
+
+Predlažem da inspekcija hitno izađe na teren, utvrdi stanje objekta i po potrebi naloži otklanjanje nedostataka ili zabrani korišćenje objekta ili njegovog dela.
+
+Na osnovu člana 18. st. 6. i 7. Zakona o inspekcijskom nadzoru tražim da me obavestite kako ste postupili po predstavci i kakav je ishod nadzora, na [adresa ili imejl].
+
+Prilozi: [spisak fotografija sa datumima]
+
+[Mesto i datum]
+[Ime, prezime i potpis]`,
+    copy: 'Kopirajte tekst',
+    copied: 'Tekst je kopiran.',
+    copyFailed: 'Tekst nije kopiran. Označite ga i kopirajte ručno.',
+  },
+
+  process: {
+    id: 'postupak',
+    title: 'Kada sve ide kako treba',
+    steps: [
+      {
+        title: 'Inspektor procenjuje rizik.',
+        text: 'Nadzor sme da odbije samo ako proceni da je rizik neznatan ili da je reč o zloupotrebi prava. O tome mora da vas obavesti.',
+      },
+      {
+        title: 'Inspekcija izlazi na teren.',
+        text: 'Vanredni nadzor se sprovodi i po predstavci, a hitno onda kada treba sprečiti neposrednu opasnost po život ili zdravlje ljudi.',
+      },
+      { title: 'Piše se zapisnik.', text: 'U njega ulazi sve što je inspektor zatekao i utvrdio.' },
+      {
+        title: 'Inspektor nalaže mere.',
+        text: 'Određuje rok za popravku ili zabranjuje korišćenje objekta dok se nedostaci ne otklone. Ako je sve u redu, i to mora da piše u zapisniku.',
+      },
+      { title: 'Inspektor se vraća.', text: 'Kontrolnim nadzorom proverava da li je naloženo zaista i urađeno.' },
+    ],
+  },
+
+  deadlines: {
+    id: 'rokovi',
+    title: 'Koji su rokovi',
+    paragraphs: [
+      'Za sam izlazak na teren zakon ne propisuje rok. Zato već u predstavci tražite obaveštenje o tome šta je urađeno, jer za odgovor rok postoji.',
+    ],
+    table: {
+      caption: 'Rokovi u kojima inspekcija mora da vam odgovori',
+      columns: ['Šta dobijate', 'U kom roku'],
+      rows: [
+        {
+          title: 'Obaveštenje da nadzor neće biti pokrenut',
+          law: `${inspectionLaw}, čl. 18 st. 6`,
+          cells: ['Što pre, a najkasnije **30 dana** od prijema predstavke'],
+        },
+        {
+          title: 'Odgovor na pitanje šta je urađeno po predstavci',
+          law: `${inspectionLaw}, čl. 18 st. 7`,
+          cells: ['**15 dana** od prijema vašeg zahteva'],
+        },
+        {
+          title: 'Obaveštenje o ishodu nadzora, kada ga zatražite',
+          law: `${inspectionLaw}, čl. 18 st. 7`,
+          cells: ['**15 dana** od kraja postupka'],
+        },
+        {
+          title: 'Odgovor na pritužbu na rad inspektora',
+          law: `${inspectionLaw}, čl. 52`,
+          cells: ['**15 dana** od podnošenja'],
+        },
+        {
+          title: 'Kopija zapisnika ili rešenja, na zahtev za pristup informacijama',
+          law: 'Zakon o slobodnom pristupu informacijama od javnog značaja, čl. 16',
+          cells: ['**15 dana**, a **48 sati** ako je informacija važna za zaštitu života ili zdravlja ljudi'],
+        },
+      ],
+    } satisfies GuideTable,
+  },
+
+  silence: {
+    id: 'bez-odgovora',
+    title: 'Ako inspekcija ne odgovori',
+    paragraphs: [
+      'Podnosilac predstavke nije stranka u postupku, pa ne može tužbom da natera inspektora da izađe na teren. Može da uradi sledeće, redom, i da za svaki korak sačuva pisani trag.',
+    ],
+    table: {
+      caption: 'Koraci kada inspekcija ne odgovori',
+      columns: ['Šta podnosite', 'Kome', 'Čemu služi'],
+      rows: [
+        {
+          title: '1. Urgencija i zahtev za pristup informacijama',
+          law: 'Zakon o slobodnom pristupu informacijama od javnog značaja, čl. 15, 16 i 22',
+          cells: [
+            'Istoj inspekciji',
+            'Tražite kopije naloga, zapisnika i rešenja. Ako ih ne dobijete, žalite se Povereniku za informacije od javnog značaja.',
+          ],
+        },
+        {
+          title: '2. Pritužba na rad inspektora',
+          law: `${inspectionLaw}, čl. 52 do 54`,
+          cells: [
+            'Rukovodiocu inspekcije i njenoj unutrašnjoj kontroli, ako postoji',
+            'Na pritužbu moraju da odgovore. Kada inspektor ne preduzme mere za koje je ovlašćen, to je teža povreda radne dužnosti.',
+          ],
+        },
+        {
+          title: '3. Zahtev da se preuzme predmet',
+          law: `${buildingLaw}, čl. 172 st. 3 i 5`,
+          cells: [
+            'Republičkoj građevinskoj inspekciji, a u Vojvodini i pokrajinskoj',
+            'Republički inspektor može da preuzme predmet kada ga gradska ili opštinska inspekcija ne reši u roku.',
+          ],
+        },
+        {
+          title: '4. Predstavka zbog kršenja postupka i rokova',
+          law: `${inspectionLaw}, čl. 55`,
+          cells: ['Upravnoj inspekciji', 'Ona proverava da li druge inspekcije poštuju zakon koji uređuje njihov rad.'],
+        },
+        {
+          title: '5. Pritužba zbog nepostupanja',
+          law: 'Zakon o Zaštitniku građana, čl. 28 i 29',
+          cells: [
+            'Zaštitniku građana, a u Vojvodini i Pokrajinskom zaštitniku građana',
+            'Besplatna je i ima rok od tri godine. Po pravilu se podnosi tek pošto ste se obratili samom organu.',
+          ],
+        },
+        {
+          title: '6. Prijava javnom tužilaštvu',
+          law: `${inspectionLaw}, čl. 6 st. 4`,
+          cells: ['Osnovnom ili višem javnom tužilaštvu', 'Javni tužilac može da zahteva vanredni inspekcijski nadzor.'],
+        },
+      ],
+    } satisfies GuideTable,
+  },
+
+  anonymity: {
+    id: 'anonimno',
+    title: 'Anonimno ili sa potpisom',
+    paragraphs: [
+      'Predstavka može da bude i anonimna. Ipak, inspekcija tada nema kome da odgovori, a ni vi ne možete da tražite odgovor dok se ne predstavite.',
+    ],
+    table: {
+      caption: 'Razlika između anonimne i potpisane predstavke',
+      columns: ['Mogućnost', 'Anonimna', 'Potpisana'],
+      rows: [
+        { title: 'Inspekcija može da postupi po njoj', cells: ['Da', 'Da'] },
+        { title: 'Dobijate odgovor šta je urađeno', cells: ['Ne', 'Da'] },
+        { title: 'Možete da podnesete pritužbu na rad inspektora', cells: ['Ne', 'Da'] },
+        { title: 'Možete da se obratite Zaštitniku građana', cells: ['Ne', 'Da'] },
+      ],
+    } satisfies GuideTable,
+  },
+
+  crime: {
+    id: 'krivicna-prijava',
+    title: 'Kada se podnosi krivična prijava',
+    paragraphs: [
+      'Krivičnu prijavu može da podnese svako, javnom tužilaštvu ili policiji, pisano ili usmeno. Ne morate da znate ko je odgovoran. Opišite šta se dogodilo i priložite dokaze koje imate.',
+      'Da li krivično delo postoji, odlučuju tužilaštvo i sud. Lažna prijava je kažnjiva kada podnosilac **zna** da ono što prijavljuje nije tačno.',
+    ],
+    table: {
+      caption: 'Krivična dela koja mogu da dođu u obzir',
+      columns: ['Krivično delo', 'Kada dolazi u obzir', 'Zaprećena kazna'],
+      rows: [
+        {
+          title: 'Izazivanje opšte opasnosti',
+          law: `${criminalCode}, čl. 278 st. 2 i 3`,
+          cells: [
+            'Službeno ili odgovorno lice ne postupa po propisima o merama zaštite i time izazove opasnost za ljude.',
+            'Zatvor od 6 meseci do 5 godina, a od 1 do 8 godina na mestu gde je okupljen veći broj ljudi, uz novčanu kaznu',
+          ],
+        },
+        {
+          title: 'Nepropisno izvođenje građevinskih radova',
+          law: `${criminalCode}, čl. 281`,
+          cells: [
+            'Lice odgovorno za projekat ili radove ne poštuje propise i time izazove opasnost.',
+            'Zatvor od 3 meseca do 5 godina',
+          ],
+        },
+        {
+          title: 'Teška dela protiv opšte sigurnosti',
+          law: `${criminalCode}, čl. 288 st. 1 i 2`,
+          cells: [
+            'Zbog jednog od prethodna dva dela neko bude teško povređen ili izgubi život.',
+            'Zatvor od 1 do 8 godina, a od 2 do 12 godina u slučaju smrti',
+          ],
+        },
+        {
+          title: 'Nesavestan rad u službi',
+          law: `${criminalCode}, čl. 361`,
+          cells: [
+            'Službeno lice očigledno nesavesno radi ili propusti nadzor, pa zbog toga nastupi teža povreda prava ili šteta veća od 450.000 dinara.',
+            'Novčana kazna ili zatvor do 3 godine, a za teži oblik od 6 meseci do 5 godina',
+          ],
+        },
+        {
+          title: 'Zloupotreba službenog položaja',
+          law: `${criminalCode}, čl. 359`,
+          cells: [
+            'Službeno lice ne izvrši svoju dužnost i time nekome pribavi korist, nanese štetu ili teže povredi nečija prava.',
+            'Zatvor od 6 meseci do 5 godina, a više kada je korist velika',
+          ],
+        },
+        {
+          title: 'Neprijavljivanje krivičnog dela',
+          law: `${criminalCode}, čl. 332 st. 2`,
+          cells: [
+            'Službeno ili odgovorno lice svesno ne prijavi teže krivično delo za koje je saznalo na dužnosti.',
+            'Zatvor od 6 meseci do 5 godina',
+          ],
+        },
+      ],
+    } satisfies GuideTable,
+  },
+
+  sources: {
+    title: 'Izvori',
+    note: 'Ovo su informacije, a ne pravni savet. Tekstove zakona proverili smo 12. decembra 2026. Za konkretan slučaj obratite se advokatu.',
+    items: [
+      { title: inspectionLaw, href: 'https://www.paragraf.rs/propisi/zakon_o_inspekcijskom_nadzoru.html', articles: 'čl. 6, 18, 27, 35, 41 i 52 do 55' },
+      { title: buildingLaw, href: 'https://www.paragraf.rs/propisi/zakon_o_planiranju_i_izgradnji.html', articles: 'čl. 133, 134, 172, 175, 178 i 179' },
+      { title: criminalCode, href: 'https://www.paragraf.rs/propisi/krivicni-zakonik-2019.html', articles: 'čl. 278, 281, 288, 332, 334, 359 i 361' },
+      { title: 'Zakonik o krivičnom postupku', href: 'https://www.paragraf.rs/propisi/zakonik_o_krivicnom_postupku.html', articles: 'čl. 280 i 281' },
+      {
+        title: 'Zakon o slobodnom pristupu informacijama od javnog značaja',
+        href: 'https://www.paragraf.rs/propisi/zakon_o_slobodnom_pristupu_informacijama_od_javnog_znacaja.html',
+        articles: 'čl. 15, 16 i 22',
+      },
+      { title: 'Zakon o Zaštitniku građana', href: 'https://www.paragraf.rs/propisi/zakon_o_zastitniku_gradjana.html', articles: 'čl. 28 i 29' },
+      { title: 'Zakon o zaštiti od požara', href: 'https://www.paragraf.rs/propisi/zakon_o_zastiti_od_pozara.html', articles: 'čl. 73 i 78' },
+      { title: 'Zakon o bezbednosti i zdravlju na radu', href: 'https://www.paragraf.rs/propisi/zakon_o_bezbednosti_i_zdravlju_na_radu.html', articles: 'čl. 91' },
+      {
+        title: 'Zakon o osnovama sistema obrazovanja i vaspitanja',
+        href: 'https://www.paragraf.rs/propisi/zakon_o_osnovama_sistema_obrazovanja_i_vaspitanja.html',
+        articles: 'čl. 108 i 169',
+      },
+      { title: 'Zakon o zdravstvenoj zaštiti', href: 'https://www.paragraf.rs/propisi/zakon_o_zdravstvenoj_zastiti.html', articles: 'čl. 35, 241 i 247' },
+      { title: 'Kontakt centar republičkih inspekcija', href: 'https://inspektor.gov.rs/page/718/kontakt-centar', articles: '' },
+    ],
+  },
+}

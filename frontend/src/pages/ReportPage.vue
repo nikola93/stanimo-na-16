@@ -119,6 +119,11 @@ async function submit() {
     <p class="text-4xl font-extrabold tracking-widest sm:text-5xl">{{ reference }}</p>
     <p class="mt-6 max-w-[50ch] text-lg leading-relaxed">{{ copy.success.text }}</p>
     <p class="mt-2 max-w-[50ch] text-lg leading-relaxed">{{ copy.disclaimer }}</p>
+    <p class="mt-2 text-lg leading-relaxed">
+      <RouterLink :to="copy.guide.href" class="font-semibold underline decoration-2 underline-offset-4 hover:decoration-4">
+        {{ copy.guide.label }}
+      </RouterLink>
+    </p>
     <div class="mt-10 flex flex-wrap items-center gap-x-8 gap-y-4">
       <RouterLink to="/" class="button">{{ copy.success.home }}</RouterLink>
       <button
@@ -139,6 +144,11 @@ async function submit() {
         <div class="border-ink/25 mt-8 space-y-3 border-t pt-6 text-lg leading-relaxed">
           <p>{{ copy.privacy }}</p>
           <p class="font-bold">{{ copy.disclaimer }}</p>
+          <p>
+            <RouterLink :to="copy.guide.href" class="font-semibold underline decoration-2 underline-offset-4 hover:decoration-4">
+              {{ copy.guide.label }}
+            </RouterLink>
+          </p>
         </div>
       </div>
     </header>
