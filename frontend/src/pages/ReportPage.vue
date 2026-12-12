@@ -120,7 +120,7 @@ async function submit() {
   </section>
 
   <template v-else>
-    <header class="bg-concrete-deep mt-6 sm:mt-12">
+    <header class="bg-concrete-deep sm:py-2">
       <div class="mx-auto max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
         <h1 class="text-minium text-5xl leading-none sm:text-7xl">{{ copy.title }}</h1>
         <p class="mt-8 max-w-[50ch] text-xl leading-snug">{{ copy.intro }}</p>
