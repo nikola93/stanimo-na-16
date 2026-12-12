@@ -40,7 +40,7 @@ Every push to `main` publishes the frontend to https://nikola93.github.io/stanim
 
 ## Deployment
 
-`deploy/` has the configuration for a Debian 13 server that already runs nginx, PostgreSQL 17 and certbot, possibly with other sites. Replace `example.org` in `nginx.conf` and the `.env` files with the domain.
+`deploy/` has the configuration for a Debian 13 server that already runs nginx, PostgreSQL 17 and certbot, possibly with other sites, and is behind Cloudflare.
 
 The site gets its own system user, `stanimo`, so other sites on the server cannot read the reports. It may use up to 768 MB of memory. Large photos need most of that, so they are processed one at a time.
 
@@ -61,7 +61,7 @@ The site gets its own system user, `stanimo`, so other sites on the server canno
    cp deploy/nginx.conf /etc/nginx/sites-available/stanimo-na-16
    ```
 
-   Fill in the two `.env` files, get a certificate for both `example.org` and `www.example.org`, and link the nginx site in `sites-enabled`.
+   Fill in the two `.env` files, get a certificate with `certbot certonly --nginx -d bezbednagradnja.org -d www.bezbednagradnja.org`, and link the nginx site in `sites-enabled`.
 
 3. For the first and every later deployment:
 
