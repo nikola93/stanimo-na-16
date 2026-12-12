@@ -142,3 +142,45 @@ class ReportApiTests(TestCase):
         page = self.client.get(reverse("admin:reports_report_change", args=[Report.objects.get().pk]))
         self.assertContains(page, photo_url)
         self.assertContains(page, "Pukotine u zidovima")
+
+    def test_admin_list_filters_by_issue(self):
+        self.client.post(self.url, self.data)
+        self.client.post(self.url, self.data | {"building_name": "Dom zdravlja", "issues": ["exits"]})
+        self.client.force_login(get_user_model().objects.create_superuser("admin"))
+
+        page = self.client.get(reverse("admin:reports_report_changelist"), {"issue": "exits"})
+
+        self.assertContains(page, "Dom zdravlja")
+        self.assertNotContains(page, "Osnovna škola")
+
+    def test_admin_can_process_but_not_rewrite_a_report(self):
+        self.client.post(self.url, self.data)
+        report = Report.objects.get()
+        self.client.force_login(get_user_model().objects.create_superuser("admin"))
+
+        response = self.client.post(
+            reverse("admin:reports_report_change", args=[report.pk]),
+            {
+                "status": "forwarded",
+                "internal_note": "Poslato opštini.",
+                "description": "Izmenjen opis",
+                "photos-TOTAL_FORMS": 0,
+                "photos-INITIAL_FORMS": 0,
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        report.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.FORWARDED)
+        self.assertEqual(report.internal_note, "Poslato opštini.")
+        self.assertEqual(report.description, self.data["description"])
+
+    def test_deleting_a_report_deletes_its_photo_files(self):
+        self.client.post(self.url, self.data | {"photos": [make_photo()]})
+        image = ReportPhoto.objects.get().image
+        self.assertTrue(image.storage.exists(image.name))
+
+        with self.captureOnCommitCallbacks(execute=True):
+            Report.objects.get().delete()
+
+        self.assertFalse(image.storage.exists(image.name))

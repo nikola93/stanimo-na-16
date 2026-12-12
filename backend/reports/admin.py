@@ -1,11 +1,32 @@
+from django.conf import settings
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied
+from django.db.models import Count
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.urls import path, reverse
 from django.utils.html import format_html
 
 from .models import Issue, Report, ReportPhoto
+
+
+admin.site.site_header = "Stanimo na 16"
+admin.site.site_title = "Stanimo na 16"
+admin.site.index_title = "Administracija"
+admin.site.site_url = settings.SITE_URL
+# The list of reports needs the width more than the menu does.
+admin.site.enable_nav_sidebar = False
+
+
+class IssueFilter(admin.SimpleListFilter):
+    title = "šta je primećeno"
+    parameter_name = "issue"
+
+    def lookups(self, request, model_admin):
+        return Issue.choices
+
+    def queryset(self, request, queryset):
+        return queryset.filter(issues__contains=[self.value()]) if self.value() else queryset
 
 
 class ReportPhotoInline(admin.TabularInline):
@@ -26,16 +47,37 @@ class ReportPhotoInline(admin.TabularInline):
 
 @admin.register(Report)
 class ReportAdmin(admin.ModelAdmin):
-    list_display = ["reference", "created_at", "status", "building_name", "municipality", "building_type"]
-    list_filter = ["status", "building_type", "created_at", "municipality"]
-    search_fields = ["reference", "building_name", "address", "description"]
-    date_hierarchy = "created_at"
-    inlines = [ReportPhotoInline]
-    # Reports are evidence: staff can change the status, not what was reported.
-    fields = [
+    list_display = [
         "reference",
         "created_at",
         "status",
+        "building_name",
+        "municipality",
+        "issue_list",
+        "photo_count",
+    ]
+    list_filter = [
+        "status",
+        # Only municipalities that have reports, instead of all of them.
+        ("municipality", admin.AllValuesFieldListFilter),
+        "building_type",
+        IssueFilter,
+    ]
+    search_fields = ["reference", "building_name", "address", "description", "internal_note"]
+    date_hierarchy = "created_at"
+    inlines = [ReportPhotoInline]
+    fieldsets = [
+        ("Obrada", {"fields": ["reference", "created_at", "status", "internal_note"]}),
+        ("Objekat", {"fields": ["building_type", "building_name", "municipality", "address"]}),
+        (
+            "Problem",
+            {"fields": ["issue_list", "location_in_building", "description", "noticed_on", "previous_reports"]},
+        ),
+    ]
+    # Reports are evidence: staff can process them, but not change what was reported.
+    readonly_fields = [
+        "reference",
+        "created_at",
         "building_type",
         "building_name",
         "municipality",
@@ -46,7 +88,13 @@ class ReportAdmin(admin.ModelAdmin):
         "noticed_on",
         "previous_reports",
     ]
-    readonly_fields = [name for name in fields if name != "status"]
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(photo_count=Count("photos"))
+
+    @admin.display(description="fotografije", ordering="photo_count")
+    def photo_count(self, report):
+        return report.photo_count
 
     @admin.display(description="šta je primećeno")
     def issue_list(self, report):
@@ -54,6 +102,12 @@ class ReportAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
+
+    def changelist_view(self, request, extra_context=None):
+        return super().changelist_view(request, {"title": "Prijave", **(extra_context or {})})
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        return super().change_view(request, object_id, form_url, {"title": "Prijava", **(extra_context or {})})
 
     def get_urls(self):
         photo_url = path(

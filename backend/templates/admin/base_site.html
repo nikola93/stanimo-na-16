@@ -1,0 +1,20 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  /* Same colors as the public site (frontend/src/style.css). */
+  :root {
+    --header-bg: #1b1e20;
+    --header-color: #dfe1de;
+    --header-branding-color: #fff;
+    --breadcrumbs-bg: #4a5053;
+    --breadcrumbs-fg: #dfe1de;
+    --button-bg: #4a5053;
+    --button-hover-bg: #1b1e20;
+    --default-button-bg: #b5371c;
+    --default-button-hover-bg: #8f2b16;
+    --secondary: #1b1e20;
+    --accent: #f0806a;
+  }
+</style>
+{% endblock %}

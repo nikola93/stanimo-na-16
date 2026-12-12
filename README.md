@@ -20,10 +20,10 @@ docker compose -f docker-compose.dev.yml up --build
 | Admin with received reports | http://localhost:8016/admin/ |
 | Postgres | `localhost:5436` |
 
-Create an admin account (asks for a password):
+Create the admin account, with the username and password from `.docker.env`:
 
 ```bash
-docker compose -f docker-compose.dev.yml exec backend python manage.py createsuperuser
+docker compose -f docker-compose.dev.yml exec backend python manage.py createsuperuser --noinput
 ```
 
 Run the backend tests:

@@ -2,7 +2,9 @@ import secrets
 import uuid
 
 from django.contrib.postgres.fields import ArrayField
-from django.db import models
+from django.db import models, transaction
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 
 from .municipalities import MUNICIPALITIES
 
@@ -57,6 +59,11 @@ class Report(models.Model):
     reference = models.CharField("broj prijave", max_length=8, unique=True, default=generate_reference, editable=False)
     status = models.CharField("status", max_length=20, choices=Status, default=Status.NEW)
     created_at = models.DateTimeField("primljena", auto_now_add=True)
+    internal_note = models.TextField(
+        "interna beleška",
+        blank=True,
+        help_text="Vidi je samo administracija. Na primer: kome je prijava prosleđena, kada i šta je odgovoreno.",
+    )
 
     building_type = models.CharField("vrsta objekta", max_length=20, choices=BuildingType)
     building_name = models.CharField("naziv objekta", max_length=200)
@@ -88,3 +95,9 @@ class ReportPhoto(models.Model):
 
     def __str__(self):
         return f"Fotografija {self.pk}"
+
+
+@receiver(post_delete, sender=ReportPhoto)
+def delete_photo_file(instance, **kwargs):
+    """Django keeps the file when a row is deleted, but a deleted report must not leave photos behind."""
+    transaction.on_commit(lambda: instance.image.delete(save=False))
