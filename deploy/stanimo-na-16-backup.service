@@ -1,0 +1,20 @@
+# /etc/systemd/system/stanimo-na-16-backup.service
+[Unit]
+Description=Stanimo na 16 backup
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=stanimo
+Group=stanimo
+EnvironmentFile=/etc/stanimo-na-16/backup.env
+ExecStart=/opt/stanimo-na-16/backup.sh
+CacheDirectory=stanimo-na-16
+Environment=RESTIC_CACHE_DIR=/var/cache/stanimo-na-16
+MemoryMax=300M
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict

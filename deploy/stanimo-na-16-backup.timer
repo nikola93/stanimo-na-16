@@ -1,0 +1,10 @@
+# /etc/systemd/system/stanimo-na-16-backup.timer
+[Unit]
+Description=Nightly Stanimo na 16 backup
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

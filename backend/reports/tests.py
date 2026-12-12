@@ -10,15 +10,15 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
-from PIL import Image
+from PIL import ExifTags, Image
 
 from .models import Report, ReportPhoto
 from .serializers import MAX_PHOTOS
 
 
-def make_photo(name="marko-markovic.jpg", image_format="JPEG", **save_options):
+def make_photo(name="marko-markovic.jpg", image_format="JPEG", size=(40, 30), **save_options):
     buffer = BytesIO()
-    Image.new("RGB", (40, 30), "red").save(buffer, format=image_format, **save_options)
+    Image.new("RGB", size, "red").save(buffer, format=image_format, **save_options)
     return SimpleUploadedFile(name, buffer.getvalue())
 
 
@@ -118,6 +118,15 @@ class ReportApiTests(TestCase):
         with Image.open(BytesIO(content)) as image:
             self.assertFalse(image.getexif())
 
+    def test_large_rotated_photo_is_scaled_down_and_turned_upright(self):
+        exif = Image.Exif()
+        exif[ExifTags.Base.Orientation] = 6
+        response = self.client.post(self.url, self.data | {"photos": [make_photo(size=(8000, 6000), exif=exif)]})
+
+        self.assertEqual(response.status_code, 201, response.content)
+        image = ReportPhoto.objects.get().image
+        self.assertEqual((image.width, image.height), (1920, 2560))
+
     def test_accepts_png_and_webp(self):
         photos = [make_photo("a.png", "PNG"), make_photo("b.webp", "WEBP")]
         response = self.client.post(self.url, self.data | {"photos": photos})
@@ -130,6 +139,7 @@ class ReportApiTests(TestCase):
             "not an image": lambda: [SimpleUploadedFile("a.jpg", b"not an image")],
             "unsupported format": lambda: [make_photo("a.gif", "GIF")],
             "too many": lambda: [make_photo() for _ in range(MAX_PHOTOS + 1)],
+            "too many pixels": lambda: [make_photo("a.png", "PNG", size=(6000, 5000))],
         }
         for name, photos in cases.items():
             with self.subTest(name):

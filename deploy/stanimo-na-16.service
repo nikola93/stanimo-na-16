@@ -1,0 +1,31 @@
+# /etc/systemd/system/stanimo-na-16.service
+[Unit]
+Description=Stanimo na 16 backend
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+# Its own user, so that other sites on the server cannot read the reports and photos.
+User=stanimo
+Group=stanimo
+WorkingDirectory=/opt/stanimo-na-16/backend
+# One process, because the limits on reports and on the address search are kept in its memory.
+ExecStart=/opt/stanimo-na-16/venv/bin/gunicorn config.wsgi --bind 127.0.0.1:8016 --workers 1 --threads 4 --worker-tmp-dir /dev/shm
+Restart=on-failure
+RestartSec=2
+# Return the memory of unpacked photos to the system at once. Otherwise the C library keeps hundreds of megabytes.
+Environment=MALLOC_MMAP_THRESHOLD_=1048576
+# If it ever needs more, only this service restarts and the rest of the server keeps working.
+MemoryMax=768M
+
+# Photos go to /var/lib/stanimo-na-16/media.
+StateDirectory=stanimo-na-16
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

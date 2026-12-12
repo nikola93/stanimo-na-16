@@ -38,6 +38,66 @@ docker compose -f docker-compose.dev.yml exec backend python manage.py test
 
 Every push to `main` publishes the frontend to https://nikola93.github.io/stanimo-na-16/ (`.github/workflows/pages.yml`). GitHub Pages has no backend, so this preview says on the report page that reports are not sent or stored. It also asks search engines not to index it.
 
+## Deployment
+
+`deploy/` has the configuration for a Debian 13 server that already runs nginx, PostgreSQL 17 and certbot, possibly with other sites. Replace `example.org` in `nginx.conf` and the `.env` files with the domain.
+
+The site gets its own system user, `stanimo`, so other sites on the server cannot read the reports. It may use up to 768 MB of memory. Large photos need most of that, so they are processed one at a time.
+
+1. Build the site with `npm ci && npm run build` in `frontend/`, and set `VITE_SATELLITE_TILES` for the satellite view. Copy `frontend/dist/` to `/var/www/stanimo-na-16/`, and `backend/` and `deploy/` to a folder on the server.
+
+2. On the server, as root in that folder, for the first deployment:
+
+   ```bash
+   apt install python3-venv restic rsync
+   useradd --system --home-dir /var/lib/stanimo-na-16 --shell /usr/sbin/nologin stanimo
+   runuser -u postgres -- createuser stanimo
+   runuser -u postgres -- createdb --owner stanimo stanimo
+   mkdir -p /opt/stanimo-na-16 /etc/stanimo-na-16
+   python3 -m venv /opt/stanimo-na-16/venv
+   install -m 640 -g stanimo deploy/backend.example.env /etc/stanimo-na-16/backend.env
+   install -m 600 deploy/backup.example.env /etc/stanimo-na-16/backup.env
+   cp deploy/*.service deploy/*.timer /etc/systemd/system/
+   cp deploy/nginx.conf /etc/nginx/sites-available/stanimo-na-16
+   ```
+
+   Fill in the two `.env` files, get a certificate for both `example.org` and `www.example.org`, and link the nginx site in `sites-enabled`.
+
+3. For the first and every later deployment:
+
+   ```bash
+   rsync -a --delete --exclude .env --exclude media backend/ /opt/stanimo-na-16/backend/
+   ln -sfn /etc/stanimo-na-16/backend.env /opt/stanimo-na-16/backend/.env
+   install -m 755 deploy/backup.sh /opt/stanimo-na-16/
+   /opt/stanimo-na-16/venv/bin/pip install -r backend/requirements.txt
+   cd /opt/stanimo-na-16/backend
+   runuser -u stanimo -- ../venv/bin/python manage.py migrate
+   ../venv/bin/python manage.py collectstatic --noinput
+   systemctl daemon-reload && systemctl enable stanimo-na-16 && systemctl restart stanimo-na-16
+   nginx -t && systemctl reload nginx
+   ```
+
+4. Create an admin account with `runuser -u stanimo -- ../venv/bin/python manage.py createsuperuser`.
+
+### Backups
+
+Every night, [restic](https://restic.net/) sends an encrypted copy of the database and the photos to the storage in `/etc/stanimo-na-16/backup.env`, and keeps the last 14 days. Set it up once, as root:
+
+```bash
+set -a && . /etc/stanimo-na-16/backup.env && set +a
+restic init
+systemctl enable --now stanimo-na-16-backup.timer
+systemctl start stanimo-na-16-backup
+restic snapshots
+```
+
+To restore into an empty database, with the same variables loaded:
+
+```bash
+restic dump --tag database latest database.dump | runuser -u stanimo -- pg_restore --no-owner --dbname=stanimo
+restic restore --tag photos latest --target /
+```
+
 ## Changing the content
 
 - Landing page text and images: `frontend/src/content/landing.ts`. Images go to `frontend/public/images/`; an empty `src` shows a placeholder.
@@ -75,7 +135,8 @@ The preview on GitHub Pages takes the key from the repository secret `ESRI_API_K
 - Photos are re-encoded on upload, which removes the GPS position, device data and original file name. They can be opened only by signed-in staff.
 - The map in the form loads from OpenStreetMap only after the visitor opens it, and the satellite images from Esri only after the visitor chooses them, because their servers then see the visitor's IP address.
 - The address search goes through the backend, so the search server does not see the visitor. Addresses are not logged.
-- Before going live, turn off or anonymize IP logging in the web server and hosting, and set `NUM_PROXIES` to the number of reverse proxies.
+- `deploy/nginx.conf` logs requests without addresses, and no errors, because nginx adds the address to them. Set `NUM_PROXIES` to the number of reverse proxies, so that the limit on reports counts visitors and not the proxy.
+- A service in front of the server, such as Cloudflare, sees the visitor's address and the report itself.
 
 ## Credits
 

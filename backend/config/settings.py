@@ -80,10 +80,25 @@ TIME_ZONE = "Europe/Belgrade"
 USE_TZ = True
 
 STATIC_URL = "static/"
+# Where collectstatic puts the admin's CSS and JavaScript for the web server.
+STATIC_ROOT = env("STATIC_ROOT", default=None)
 
 # Uploaded photos are evidence and may show people, so there is deliberately no
 # MEDIA_URL. They can only be opened through the admin.
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = env("MEDIA_ROOT", default=BASE_DIR / "media")
+
+if not DEBUG:
+    # The web server handles HTTPS, see deploy/nginx.conf.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # Without this, Django only emails errors to ADMINS.
+    LOGGING = {
+        "version": 1,
+        "disable_existing_loggers": False,
+        "handlers": {"stderr": {"class": "logging.StreamHandler"}},
+        "root": {"handlers": ["stderr"], "level": "WARNING"},
+    }
 
 REST_FRAMEWORK = {
     # The API is anonymous: no sessions, no accounts.
