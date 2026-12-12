@@ -65,13 +65,15 @@ The search uses the public [Nominatim](https://nominatim.org/) server, which has
 
 ### Satellite images
 
-The map offers a satellite view when `VITE_SATELLITE_TILES` is set. Locally, `docker-compose.dev.yml` sets it to the World Imagery tiles of Esri. A public site needs a free [ArcGIS Location Platform](https://location.arcgis.com/) account and its API key, so the preview on GitHub Pages has no satellite view.
+The map offers a satellite view when `VITE_SATELLITE_TILES` is set. Locally, `docker-compose.dev.yml` sets it to the World Imagery tiles of Esri. A public site needs an API key from a free [ArcGIS Location Platform](https://location.arcgis.com/) account.
+
+The preview on GitHub Pages takes the key from the repository secret `ESRI_API_KEY`, and has no satellite view without it. Visitors can see the key in the page, so give it only the Basemaps privilege and limit its referrer URLs to the address of the site. A key is valid for up to one year. After replacing it, run the workflow again.
 
 ### Anonymity
 
 - The database has no field for the sender, and IP addresses are not written to it. They are held only in memory, to limit how many reports one address can send per hour.
 - Photos are re-encoded on upload, which removes the GPS position, device data and original file name. They can be opened only by signed-in staff.
-- The map in the form loads from OpenStreetMap only after the visitor opens it, because its servers then see the visitor's IP address.
+- The map in the form loads from OpenStreetMap only after the visitor opens it, and the satellite images from Esri only after the visitor chooses them, because their servers then see the visitor's IP address.
 - The address search goes through the backend, so the search server does not see the visitor. Addresses are not logged.
 - Before going live, turn off or anonymize IP logging in the web server and hosting, and set `NUM_PROXIES` to the number of reverse proxies.
 

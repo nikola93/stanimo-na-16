@@ -56,6 +56,8 @@ jobs:
         working-directory: frontend
         env:
           VITE_PREVIEW: "true"
+          # Without the secret this is empty and the map has no satellite view, see README.md.
+          VITE_SATELLITE_TILES: ${{ secrets.ESRI_API_KEY && format('https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{{z}}/{{y}}/{{x}}?token={0}', secrets.ESRI_API_KEY) }}
         run: |
           npm ci
           npm run build -- --base="${{ steps.pages.outputs.base_path }}/"
