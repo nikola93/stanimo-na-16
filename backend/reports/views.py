@@ -5,9 +5,10 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .geocoding import find_address
+from .images import MAX_PHOTO_MB
 from .models import BuildingType, Issue
 from .municipalities import MUNICIPALITIES
-from .serializers import MAX_PHOTO_MB, MAX_PHOTOS, AddressSearchSerializer, ReportSerializer
+from .serializers import MAX_PHOTOS, AddressSearchSerializer, ReportSerializer
 
 
 def as_options(choices):

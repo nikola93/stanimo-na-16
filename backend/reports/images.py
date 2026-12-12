@@ -1,12 +1,28 @@
 from io import BytesIO
 from threading import Lock
 
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from PIL import Image, ImageOps
 
+MAX_PHOTO_MB = 10
+# Formats and their most megapixels. A small file can hold a huge image, which takes a lot of memory to unpack.
+# Phones take JPEGs of up to 64 megapixels within the size limit; the other formats need several times more memory.
+PHOTO_MEGAPIXELS = {"JPEG": 65, "PNG": 25, "WEBP": 25}
 MAX_SIDE = 2560
 # One photo at a time, because a large one takes hundreds of megabytes when it is unpacked.
 processing = Lock()
+
+
+def validate_photo(photo):
+    """Checks an uploaded photo. Django's and REST framework's image fields have already opened it as photo.image."""
+    if photo.size > MAX_PHOTO_MB * 1024 * 1024:
+        raise ValidationError(f"Fotografija može da ima najviše {MAX_PHOTO_MB} MB.")
+    max_megapixels = PHOTO_MEGAPIXELS.get(photo.image.format)
+    if not max_megapixels:
+        raise ValidationError("Fotografija mora da bude u formatu JPEG, PNG ili WebP.")
+    if photo.image.width * photo.image.height > max_megapixels * 1_000_000:
+        raise ValidationError(f"Fotografija može da ima najviše {max_megapixels} megapiksela.")
 
 
 def anonymize_photo(upload):

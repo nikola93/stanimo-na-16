@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "django.contrib.postgres",
     "rest_framework",
     "reports",
+    "cases",
 ]
 
 MIDDLEWARE = [
@@ -83,8 +84,9 @@ STATIC_URL = "static/"
 # Where collectstatic puts the admin's CSS and JavaScript for the web server.
 STATIC_ROOT = env("STATIC_ROOT", default=None)
 
-# Uploaded photos are evidence and may show people, so there is deliberately no
-# MEDIA_URL. They can only be opened through the admin.
+# Photos in reports are evidence and may show people, so there is deliberately no
+# MEDIA_URL. They can only be opened through the admin. Photos of cases are public,
+# but only through cases/views.py.
 MEDIA_ROOT = env("MEDIA_ROOT", default=BASE_DIR / "media")
 
 if not DEBUG:

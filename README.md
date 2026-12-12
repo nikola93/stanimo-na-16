@@ -17,13 +17,19 @@ docker compose -f docker-compose.dev.yml up --build
 | --- | --- |
 | Site | http://localhost:1616 |
 | Report form | http://localhost:1616/prijava |
-| Admin with received reports | http://localhost:8016/admin/ |
+| Admin with reports and cases | http://localhost:8016/admin/ |
 | Postgres | `localhost:5436` |
 
 Create the admin account, with the username and password from `.docker.env`:
 
 ```bash
 docker compose -f docker-compose.dev.yml exec backend python manage.py createsuperuser --noinput
+```
+
+Add the first cases, from `backend/cases/first_cases/`. Cases that are already there stay as they are:
+
+```bash
+docker compose -f docker-compose.dev.yml exec backend python manage.py add_first_cases
 ```
 
 Run the backend tests:
@@ -36,7 +42,7 @@ docker compose -f docker-compose.dev.yml exec backend python manage.py test
 
 ## Preview on GitHub Pages
 
-Every push to `main` publishes the frontend to https://nikola93.github.io/stanimo-na-16/ (`.github/workflows/pages.yml`). GitHub Pages has no backend, so this preview says on the report page that reports are not sent or stored. It also asks search engines not to index it.
+Every push to `main` publishes the frontend to https://nikola93.github.io/stanimo-na-16/ (`.github/workflows/pages.yml`). GitHub Pages has no backend, so this preview says on the report page that reports are not sent or stored, and shows only the first cases, without changes made in the admin. It also asks search engines not to index it.
 
 ## Deployment
 
@@ -77,7 +83,7 @@ The site gets its own system user, `stanimo`, so other sites on the server canno
    nginx -t && systemctl reload nginx
    ```
 
-4. Create an admin account with `runuser -u stanimo -- ../venv/bin/python manage.py createsuperuser`.
+4. Create an admin account with `runuser -u stanimo -- ../venv/bin/python manage.py createsuperuser`, and add the first cases with `runuser -u stanimo -- ../venv/bin/python manage.py add_first_cases`.
 
 ### Backups
 
@@ -102,15 +108,18 @@ restic restore --tag photos latest --target /
 
 - Landing page text and images: `frontend/src/content/landing.ts`. Images go to `frontend/public/images/`; an empty `src` shows a placeholder.
 - Report form text: `frontend/src/content/reportPage.ts`.
+- Cases (articles about specific buildings): in the admin, under "Slučajevi". Every claim needs a source in the list. The text around them is in `frontend/src/content/casesPage.ts`.
 - Building types and issues offered in the form: `backend/reports/models.py` (run `makemigrations` after a change).
 - Colors, the font and shared form styles: `frontend/src/style.css`.
 
-## Reports API
+## API
 
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /api/report-options/` | Choices and limits for the form |
 | `POST /api/address-search/` | Finds an address, so that the map in the form can open there |
+| `GET /api/cases/` | All published cases with their text |
+| `GET /api/cases/<name>.jpg` | Photo of a case |
 | `POST /api/reports/` | Creates a report (`multipart/form-data`, up to 5 photos of 10 MB) and returns its reference |
 
 There is no public endpoint for reading reports.
@@ -132,7 +141,7 @@ The preview on GitHub Pages takes the key from the repository secret `ESRI_API_K
 ### Anonymity
 
 - The database has no field for the sender, and IP addresses are not written to it. They are held only in memory, to limit how many reports one address can send per hour.
-- Photos are re-encoded on upload, which removes the GPS position, device data and original file name. They can be opened only by signed-in staff.
+- Photos in reports are re-encoded on upload, which removes the GPS position, device data and original file name. They can be opened only by signed-in staff.
 - The map in the form loads from OpenStreetMap only after the visitor opens it, and the satellite images from Esri only after the visitor chooses them, because their servers then see the visitor's IP address.
 - The address search goes through the backend, so the search server does not see the visitor. Addresses are not logged.
 - `deploy/nginx.conf` logs requests without addresses, and no errors, because nginx adds the address to them. Set `NUM_PROXIES` to the number of reverse proxies, so that the limit on reports counts visitors and not the proxy.
@@ -141,3 +150,8 @@ The preview on GitHub Pages takes the key from the repository secret `ESRI_API_K
 ## Credits
 
 Photo of the collapsed canopy: [Mishyac, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Novi_Sad_railway_station_canopy_collapse.jpg), CC0.
+
+Photos of the first cases, both under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/):
+
+- Belgrade Centre station: [Nikolina Šepić, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:%C5%BDelezni%C4%8Dka_stanica_Beograd_centar_01.jpg).
+- Clinic in Višegradska: [BrackoNe, Panoramax](https://api.panoramax.xyz/#focus=pic&pic=be579d2b-8346-4a7f-913e-70cfb921b95d), cropped.

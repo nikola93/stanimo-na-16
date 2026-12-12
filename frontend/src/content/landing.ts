@@ -7,6 +7,8 @@ export interface PageImage {
   src: string
   alt: string
   caption?: string
+  /** Page with the author and the license; the caption links to it. */
+  source?: string
 }
 
 export interface TextItem {
@@ -21,6 +23,7 @@ export const site = {
     { label: 'Objekti', href: '/#objekti' },
     { label: 'Zahtevi', href: '/#zahtevi' },
     { label: 'Odgovornost', href: '/#odgovornost' },
+    { label: 'Slučajevi', href: '/slucajevi' },
     { label: 'Prijava', href: '/prijava' },
   ],
 }

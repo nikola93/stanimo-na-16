@@ -29,18 +29,28 @@ jobs:
           python-version: "3.14"
           cache: pip
 
-      # The choices in the form come from the backend, so take them from its code. No database is needed.
-      - name: Export the report options
+      # The choices in the form come from the backend, so take them from its code. The cases are the ones
+      # that a new site starts with, not the ones later changed in the admin.
+      - name: Export the report options and the cases
         working-directory: backend
         env:
           SECRET_KEY: not-used
-          DATABASE_URL: postgres://not-used
+          DATABASE_URL: sqlite:////tmp/preview.sqlite3
+          MEDIA_ROOT: /tmp/preview-media
         run: |
           pip install -r requirements.txt
           python manage.py shell -v 0 > ../frontend/public/report-options.json <<'PYTHON'
           from django.test import RequestFactory
           from reports.views import ReportOptionsView
           print(ReportOptionsView.as_view()(RequestFactory().get("/")).render().content.decode())
+          PYTHON
+          python manage.py migrate cases
+          python manage.py add_first_cases
+          mkdir -p ../frontend/public/api && cp -R /tmp/preview-media/cases ../frontend/public/api/cases
+          python manage.py shell -v 0 > ../frontend/public/cases.json <<'PYTHON'
+          from django.test import RequestFactory
+          from cases.views import CaseListView
+          print(CaseListView.as_view()(RequestFactory().get("/")).render().content.decode())
           PYTHON
 
       - uses: actions/setup-node@v7
@@ -61,9 +71,10 @@ jobs:
         run: |
           npm ci
           npm run build -- --base="${{ steps.pages.outputs.base_path }}/"
-          # Pages has no rewrites: give the report page its own file and send other addresses to the app.
-          mkdir dist/prijava
+          # Pages has no rewrites: give the main pages their own files and send other addresses to the app.
+          mkdir dist/prijava dist/slucajevi
           cp dist/index.html dist/prijava/index.html
+          cp dist/index.html dist/slucajevi/index.html
           cp dist/index.html dist/404.html
 
       - uses: actions/upload-pages-artifact@v5

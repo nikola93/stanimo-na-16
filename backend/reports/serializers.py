@@ -2,14 +2,10 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 
-from .images import anonymize_photo
+from .images import MAX_PHOTO_MB, anonymize_photo, validate_photo
 from .models import Issue, Report, ReportPhoto, municipality_choices
 
 MAX_PHOTOS = 5
-MAX_PHOTO_MB = 10
-# Formats and their most megapixels. A small file can hold a huge image, which takes a lot of memory to unpack.
-# Phones take JPEGs of up to 64 megapixels within the size limit; the other formats need several times more memory.
-PHOTO_MEGAPIXELS = {"JPEG": 65, "PNG": 25, "WEBP": 25}
 
 
 class AddressSearchSerializer(serializers.Serializer):
@@ -65,13 +61,7 @@ class ReportSerializer(serializers.ModelSerializer):
 
     def validate_photos(self, photos):
         for photo in photos:
-            if photo.size > MAX_PHOTO_MB * 1024 * 1024:
-                raise serializers.ValidationError(f"Fotografija može da ima najviše {MAX_PHOTO_MB} MB.")
-            max_megapixels = PHOTO_MEGAPIXELS.get(photo.image.format)
-            if not max_megapixels:
-                raise serializers.ValidationError("Fotografija mora da bude u formatu JPEG, PNG ili WebP.")
-            if photo.image.width * photo.image.height > max_megapixels * 1_000_000:
-                raise serializers.ValidationError(f"Fotografija može da ima najviše {max_megapixels} megapiksela.")
+            validate_photo(photo)
         return photos
 
     def validate(self, data):
