@@ -11,7 +11,7 @@ const describedBy = computed(
 
 <template>
   <div :data-field="id">
-    <label :for="id" class="text-lg font-bold">
+    <label :id="`${id}-label`" :for="id" class="text-lg font-bold">
       {{ label }}
       <span v-if="optional" class="text-ink-soft text-base font-normal">({{ reportPage.optional }})</span>
     </label>

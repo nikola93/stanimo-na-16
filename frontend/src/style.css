@@ -37,13 +37,21 @@
   }
 
   input:where(:not([type='checkbox'], [type='file'])),
-  select,
-  textarea {
-    @apply border-ink w-full rounded-none border-2 bg-white px-3 py-2.5 text-lg;
+  textarea,
+  .field {
+    @apply border-ink w-full rounded-md border-2 bg-white px-3 py-2.5 text-lg;
   }
 
-  input[type='checkbox'] {
-    @apply accent-ink size-5 shrink-0;
+  ::placeholder {
+    @apply text-ink-soft opacity-100;
+  }
+
+  input:where([type='checkbox']) {
+    @apply border-ink checked:bg-ink size-6 shrink-0 appearance-none rounded-md border-2 bg-white forced-colors:appearance-auto;
+  }
+
+  input[type='checkbox']:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E");
   }
 
   [aria-invalid='true'] {
@@ -54,6 +62,25 @@
     @apply outline-minium outline-3 outline-offset-4;
   }
 
+  /* Fields get a thicker border instead, red only when they have an error. The overlap hides the seam. */
+  input:focus-visible,
+  textarea:focus-visible,
+  .field:focus-visible {
+    @apply outline-ink outline-3 -outline-offset-1;
+  }
+
+  input[type='checkbox']:focus-visible {
+    @apply outline-2 outline-offset-2;
+  }
+
+  .popup :focus-visible {
+    @apply outline-ink outline-2 outline-offset-0;
+  }
+
+  [aria-invalid='true']:focus-visible {
+    @apply outline-minium;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
@@ -62,6 +89,15 @@
 }
 
 @layer components {
+  /* Lists and calendars that open from a field. */
+  .popup {
+    @apply border-ink z-10 rounded-md border-2 bg-white shadow-lg;
+  }
+
+  .popup-option {
+    @apply data-highlighted:bg-concrete cursor-pointer rounded px-3 py-2 text-lg outline-none data-[state=checked]:font-bold;
+  }
+
   .button {
     @apply bg-ink text-concrete hover:bg-minium inline-block px-6 py-4 text-lg font-bold disabled:opacity-60;
   }

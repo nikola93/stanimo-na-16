@@ -9,8 +9,11 @@ import {
   type ReportDraft,
   type ReportOptions,
 } from '../api/reports'
+import DatePicker from '../components/DatePicker.vue'
 import FormField from '../components/FormField.vue'
 import PhotoPicker from '../components/PhotoPicker.vue'
+import SearchSelect from '../components/SearchSelect.vue'
+import SelectField from '../components/SelectField.vue'
 import { reportPage as copy } from '../content/reportPage'
 
 function emptyDraft(): ReportDraft {
@@ -38,9 +41,6 @@ const reference = ref('')
 
 const form = useTemplateRef('form')
 const successTitle = useTemplateRef('successTitle')
-
-// Local date as YYYY-MM-DD, the format date inputs use.
-const today = new Date().toLocaleDateString('sv')
 
 onMounted(async () => {
   try {
@@ -119,117 +119,136 @@ async function submit() {
     </div>
   </section>
 
-  <section v-else class="mx-auto max-w-3xl px-5 pt-10 pb-24 sm:px-8 sm:pt-16">
-    <h1 class="text-5xl leading-none sm:text-7xl">{{ copy.title }}</h1>
-    <p class="mt-8 max-w-[50ch] text-xl leading-snug">{{ copy.intro }}</p>
-    <div class="bg-concrete-deep mt-8 space-y-3 p-5 text-lg leading-relaxed sm:p-6">
-      <p>{{ copy.privacy }}</p>
-      <p class="font-bold">{{ copy.disclaimer }}</p>
-    </div>
-
-    <p v-if="optionsFailed" role="alert" class="text-minium mt-12 text-lg font-bold">{{ copy.errors.optionsFailed }}</p>
-    <p v-else-if="!options" class="mt-12 text-lg">{{ copy.loading }}</p>
-
-    <form v-else ref="form" novalidate class="mt-14 space-y-14" @change="clearError" @submit.prevent="submit">
-      <fieldset class="space-y-7">
-        <legend class="text-2xl font-extrabold">{{ copy.building.legend }}</legend>
-        <FormField id="building_type" v-slot="{ field }" :label="copy.building.type" :error="errors.building_type">
-          <select v-bind="field" v-model="draft.building_type" required>
-            <option value="" disabled>{{ copy.building.choose }}</option>
-            <option v-for="type in options.building_types" :key="type.value" :value="type.value">{{ type.label }}</option>
-          </select>
-        </FormField>
-        <FormField
-          id="building_name"
-          v-slot="{ field }"
-          :label="copy.building.name"
-          :hint="copy.building.nameHint"
-          :error="errors.building_name"
-        >
-          <input v-bind="field" v-model="draft.building_name" type="text" maxlength="200" autocomplete="off" required />
-        </FormField>
-        <FormField id="municipality" v-slot="{ field }" :label="copy.building.municipality" :error="errors.municipality">
-          <select v-bind="field" v-model="draft.municipality" required>
-            <option value="" disabled>{{ copy.building.choose }}</option>
-            <option v-for="name in options.municipalities" :key="name">{{ name }}</option>
-          </select>
-        </FormField>
-        <FormField
-          id="address"
-          v-slot="{ field }"
-          :label="copy.building.address"
-          :hint="copy.building.addressHint"
-          :error="errors.address"
-        >
-          <input v-bind="field" v-model="draft.address" type="text" maxlength="300" autocomplete="off" required />
-        </FormField>
-      </fieldset>
-
-      <fieldset class="space-y-7">
-        <legend class="text-2xl font-extrabold">{{ copy.problem.legend }}</legend>
-        <div data-field="issues" role="group" aria-labelledby="issues-label" :aria-describedby="errors.issues && 'issues-error'">
-          <p id="issues-label" class="text-lg font-bold">{{ copy.problem.issues }}</p>
-          <div class="mt-2">
-            <label v-for="issue in options.issues" :key="issue.value" class="flex items-center gap-3 py-2 text-lg">
-              <input v-model="draft.issues" type="checkbox" :value="issue.value" :aria-invalid="!!errors.issues" />
-              {{ issue.label }}
-            </label>
-          </div>
-          <p v-if="errors.issues" id="issues-error" class="text-minium mt-2 font-bold">{{ errors.issues }}</p>
+  <template v-else>
+    <header class="bg-concrete-deep mt-6 sm:mt-12">
+      <div class="mx-auto max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
+        <h1 class="text-minium text-5xl leading-none sm:text-7xl">{{ copy.title }}</h1>
+        <p class="mt-8 max-w-[50ch] text-xl leading-snug">{{ copy.intro }}</p>
+        <div class="border-ink/25 mt-8 space-y-3 border-t pt-6 text-lg leading-relaxed">
+          <p>{{ copy.privacy }}</p>
+          <p class="font-bold">{{ copy.disclaimer }}</p>
         </div>
-        <FormField
-          id="location_in_building"
-          v-slot="{ field }"
-          :label="copy.problem.location"
-          :hint="copy.problem.locationHint"
-          :error="errors.location_in_building"
-          optional
-        >
-          <input v-bind="field" v-model="draft.location_in_building" type="text" maxlength="200" autocomplete="off" />
-        </FormField>
-        <FormField
-          id="description"
-          v-slot="{ field }"
-          :label="copy.problem.description"
-          :hint="copy.problem.descriptionHint"
-          :error="errors.description"
-        >
-          <textarea v-bind="field" v-model="draft.description" rows="6" maxlength="5000" required />
-        </FormField>
-        <FormField
-          id="noticed_on"
-          v-slot="{ field }"
-          :label="copy.problem.noticedOn"
-          :error="errors.noticed_on"
-          optional
-        >
-          <input v-bind="field" v-model="draft.noticed_on" type="date" :max="today" class="sm:max-w-60" />
-        </FormField>
-        <FormField
-          id="previous_reports"
-          v-slot="{ field }"
-          :label="copy.problem.previousReports"
-          :hint="copy.problem.previousReportsHint"
-          :error="errors.previous_reports"
-          optional
-        >
-          <textarea v-bind="field" v-model="draft.previous_reports" rows="3" maxlength="2000" />
-        </FormField>
-      </fieldset>
-
-      <PhotoPicker
-        v-model="draft.photos"
-        v-model:error="errors.photos"
-        :max-photos="options.max_photos"
-        :max-photo-mb="options.max_photo_mb"
-      />
-
-      <div>
-        <p role="alert" class="text-minium mb-5 text-lg font-bold empty:hidden">{{ formError }}</p>
-        <button type="submit" class="button" :disabled="submitting">
-          {{ submitting ? copy.submitting : copy.submit }}
-        </button>
       </div>
-    </form>
-  </section>
+    </header>
+
+    <section class="mx-auto max-w-3xl px-5 pt-12 pb-24 sm:px-8 sm:pt-16">
+      <p v-if="optionsFailed" role="alert" class="text-minium text-lg font-bold">{{ copy.errors.optionsFailed }}</p>
+      <p v-else-if="!options" class="text-lg">{{ copy.loading }}</p>
+
+      <form v-else ref="form" novalidate class="space-y-14" @change="clearError" @submit.prevent="submit">
+        <fieldset class="space-y-7">
+          <legend class="text-2xl font-extrabold">{{ copy.building.legend }}</legend>
+          <FormField id="building_type" v-slot="{ field }" :label="copy.building.type" :error="errors.building_type">
+            <SelectField
+              v-bind="field"
+              v-model="draft.building_type"
+              :options="options.building_types"
+              :placeholder="copy.building.choose"
+              aria-required="true"
+              @update:model-value="delete errors.building_type"
+            />
+          </FormField>
+          <FormField
+            id="building_name"
+            v-slot="{ field }"
+            :label="copy.building.name"
+            :hint="copy.building.nameHint"
+            :error="errors.building_name"
+          >
+            <input v-bind="field" v-model="draft.building_name" type="text" maxlength="200" autocomplete="off" required />
+          </FormField>
+          <FormField id="municipality" v-slot="{ field }" :label="copy.building.municipality" :error="errors.municipality">
+            <SearchSelect
+              v-bind="{ ...field, ...copy.building.municipalitySearch }"
+              v-model="draft.municipality"
+              :options="options.municipalities"
+              required
+              @update:model-value="delete errors.municipality"
+            />
+          </FormField>
+          <FormField
+            id="address"
+            v-slot="{ field }"
+            :label="copy.building.address"
+            :hint="copy.building.addressHint"
+            :error="errors.address"
+          >
+            <input v-bind="field" v-model="draft.address" type="text" maxlength="300" autocomplete="off" required />
+          </FormField>
+        </fieldset>
+
+        <fieldset class="space-y-7">
+          <legend class="text-2xl font-extrabold">{{ copy.problem.legend }}</legend>
+          <div data-field="issues" role="group" aria-labelledby="issues-label" :aria-describedby="errors.issues && 'issues-error'">
+            <p id="issues-label" class="text-lg font-bold">{{ copy.problem.issues }}</p>
+            <div class="mt-2">
+              <label v-for="issue in options.issues" :key="issue.value" class="flex items-center gap-3 py-2 text-lg">
+                <input v-model="draft.issues" type="checkbox" :value="issue.value" :aria-invalid="!!errors.issues" />
+                {{ issue.label }}
+              </label>
+            </div>
+            <p v-if="errors.issues" id="issues-error" class="text-minium mt-2 font-bold">{{ errors.issues }}</p>
+          </div>
+          <FormField
+            id="location_in_building"
+            v-slot="{ field }"
+            :label="copy.problem.location"
+            :hint="copy.problem.locationHint"
+            :error="errors.location_in_building"
+            optional
+          >
+            <input v-bind="field" v-model="draft.location_in_building" type="text" maxlength="200" autocomplete="off" />
+          </FormField>
+          <FormField
+            id="description"
+            v-slot="{ field }"
+            :label="copy.problem.description"
+            :hint="copy.problem.descriptionHint"
+            :error="errors.description"
+          >
+            <textarea v-bind="field" v-model="draft.description" rows="6" maxlength="5000" required />
+          </FormField>
+          <FormField
+            id="noticed_on"
+            v-slot="{ field }"
+            :label="copy.problem.noticedOn"
+            :error="errors.noticed_on"
+            optional
+          >
+            <DatePicker
+              v-bind="field"
+              v-model="draft.noticed_on"
+              :copy="copy.problem.datePicker"
+              class="sm:max-w-80"
+              @update:model-value="delete errors.noticed_on"
+            />
+          </FormField>
+          <FormField
+            id="previous_reports"
+            v-slot="{ field }"
+            :label="copy.problem.previousReports"
+            :hint="copy.problem.previousReportsHint"
+            :error="errors.previous_reports"
+            optional
+          >
+            <textarea v-bind="field" v-model="draft.previous_reports" rows="3" maxlength="2000" />
+          </FormField>
+        </fieldset>
+
+        <PhotoPicker
+          v-model="draft.photos"
+          v-model:error="errors.photos"
+          :max-photos="options.max_photos"
+          :max-photo-mb="options.max_photo_mb"
+        />
+
+        <div>
+          <p role="alert" class="text-minium mb-5 text-lg font-bold empty:hidden">{{ formError }}</p>
+          <button type="submit" class="button" :disabled="submitting">
+            {{ submitting ? copy.submitting : copy.submit }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </template>
 </template>

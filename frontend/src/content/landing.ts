@@ -47,6 +47,11 @@ export const context = {
   } satisfies PageImage,
 }
 
+export const neglect = {
+  title: 'Niko ne sme da strada zbog nemara.',
+  text: 'Zgrade ne postaju opasne preko noći. Opasne postaju godinama, kada se ne održavaju, kada se popravke odlažu i kada se upozorenja zanemaruju. Višegodišnji nemar ne sme nikoga da košta života.',
+}
+
 export const buildings = {
   title: 'Gde inspekcija mora da uđe',
   intro: 'Objekti koje građani koriste svakog dana, često bez izbora da ih zaobiđu.',
@@ -109,5 +114,5 @@ export const report = {
 }
 
 export const footer = {
-  text: 'U znak sećanja na 16 ljudi koji su izgubili život posle pada nadstrešnice u Novom Sadu.',
+  text: 'U znak sećanja na 16 ljudi koji su izgubili život posle pada nadstrešnice u Novom Sadu. **Da se nikada ne ponovi.**',
 }
