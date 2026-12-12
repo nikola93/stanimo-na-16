@@ -1,0 +1,48 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Archivo Variable', system-ui, sans-serif;
+
+  --color-concrete: #dfe1de;
+  --color-concrete-deep: #cbcecb;
+  --color-ink: #1b1e20;
+  --color-ink-soft: #4a5053;
+  /* Red lead: the rust-protection primer used on steel structures. */
+  --color-minium: #b5371c;
+  --color-minium-light: #f0806a;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-concrete text-ink font-sans antialiased;
+  }
+
+  h1,
+  h2 {
+    font-stretch: 78%;
+    word-spacing: 0.06em;
+    @apply font-extrabold tracking-tight text-balance;
+  }
+
+  h2 {
+    @apply text-4xl leading-none sm:text-5xl;
+  }
+
+  h3 {
+    @apply text-xl font-bold;
+  }
+
+  :focus-visible {
+    @apply outline-minium outline-3 outline-offset-4;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
