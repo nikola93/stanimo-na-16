@@ -70,7 +70,7 @@ export const buildings = {
 export const demands = {
   title: 'Zahtevamo',
   items: [
-    { title: 'Pregledajte objekte.', text: 'Pošaljite nadležne inspekcije na teren, prvo u škole i bolnice.' },
+    { title: 'Pregledajte objekte.', text: 'Pošaljite nadležne inspekcije na teren, prvo na visoko prometne javne objekte, škole i bolnice.' },
     { title: 'Objavite nalaze.', text: 'Građani imaju pravo da znaju u kakvom je stanju zgrada u koju ulaze.' },
     { title: 'Zatvorite ono što nije bezbedno.', text: 'Objekat koji ugrožava ljude ne sme da radi dok se ne popravi.' },
     { title: 'Odredite rok i odgovornu osobu.', text: 'Svaki utvrđen nedostatak mora da ima datum popravke i ime onoga ko za nju odgovara.' },
