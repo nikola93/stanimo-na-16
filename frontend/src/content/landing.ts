@@ -6,6 +6,7 @@ export interface PageImage {
   /** Path under /public, e.g. "/images/stanica.jpg". Leave empty to show a placeholder. */
   src: string
   alt: string
+  caption?: string
 }
 
 export interface TextItem {
@@ -16,18 +17,18 @@ export interface TextItem {
 export const site = {
   name: 'Stanimo na 16!',
   nav: [
-    { label: 'Objekti', href: '#objekti' },
-    { label: 'Zahtevi', href: '#zahtevi' },
-    { label: 'Odgovornost', href: '#odgovornost' },
-    { label: 'Prijava', href: '#prijava' },
+    { label: 'Objekti', href: '/#objekti' },
+    { label: 'Zahtevi', href: '/#zahtevi' },
+    { label: 'Odgovornost', href: '/#odgovornost' },
+    { label: 'Prijava', href: '/prijava' },
   ],
 }
 
 export const hero = {
   title: 'Stanimo na 16.',
   lead: 'U padu nadstrešnice na Železničkoj stanici u Novom Sadu život je izgubilo 16 ljudi. Taj broj ne sme da raste!',
-  primaryAction: { label: 'Pročitajte zahteve', href: '#zahtevi' },
-  secondaryAction: { label: 'Prijavite opasan objekat', href: '#prijava' },
+  primaryAction: { label: 'Pročitajte zahteve', href: '/#zahtevi' },
+  secondaryAction: { label: 'Prijavite nebezbedan objekat', href: '/prijava' },
   victims: 16,
   tallyLabel: 'Šesnaest linija za šesnaest izgubljenih života. Iza njih je crvena linija na kojoj se staje.',
   stopLabel: 'Ovde se staje.',
@@ -39,7 +40,11 @@ export const context = {
     'Ljudi su tog dana čekali voz, prolazili, sedeli na klupi. Bili su na mestu koje je moralo da bude bezbedno.',
     'Svakog dana ulazimo u škole, bolnice i stanice i verujemo da je neko proverio krov iznad nas. Tražimo da to poverenje ima pokriće: pregled, nalaz i potpis odgovorne osobe.',
   ],
-  image: { src: '', alt: 'Železnička stanica u Novom Sadu' } satisfies PageImage,
+  image: {
+    src: '/images/nadstresnica-novi-sad.jpg',
+    alt: 'Srušena nadstrešnica ispred staklene fasade Železničke stanice u Novom Sadu',
+    caption: 'Železnička stanica u Novom Sadu, 1. novembar 2024. Foto: Mishyac, Wikimedia Commons (CC0)',
+  } satisfies PageImage,
 }
 
 export const buildings = {
@@ -89,14 +94,18 @@ export const accountability = {
 }
 
 export const report = {
-  title: 'Vidite opasnost? Prijavite je.',
-  urgent: 'Ako postoji neposredna opasnost, udaljite se i odmah pozovite vatrogasce i spasioce na 193.',
-  steps: [
-    { title: 'Zabeležite', text: 'Fotografišite oštećenje sa bezbedne udaljenosti. Zapišite adresu i datum.' },
-    { title: 'Prijavite', text: 'Pošaljite prijavu nadležnoj inspekciji i upravi objekta, u pisanom obliku.' },
-    { title: 'Sačuvajte dokaz', text: 'Zadržite kopiju i broj prijave, da biste mogli da tražite odgovor.' },
-  ] satisfies TextItem[],
-  note: 'Kontakti nadležnih inspekcija biće objavljeni ovde.',
+  title: 'Nešto deluje nebezbedno? Prijavite.',
+  intro:
+    'Ne morate da budete stručnjak. Ako vam u javnom objektu nešto deluje kao da bi moglo da popusti ili padne, to je dovoljan razlog za prijavu.',
+  signsTitle: 'Obratite pažnju na',
+  signs: [
+    'pukotine u zidovima, stubovima i plafonu',
+    'plafon, malter ili fasadu koji se krune i otpadaju',
+    'krov koji prokišnjava, curenje i vlagu',
+    'nadstrešnice, terase i ograde koje deluju nestabilno',
+  ],
+  action: { label: 'Prijavite objekat', href: '/prijava' },
+  note: 'Prijava je anonimna. Možete da priložite i fotografije.',
 }
 
 export const footer = {

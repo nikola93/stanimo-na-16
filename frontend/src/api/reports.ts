@@ -1,0 +1,75 @@
+export interface Option {
+  value: string
+  label: string
+}
+
+export interface ReportOptions {
+  building_types: Option[]
+  issues: Option[]
+  municipalities: string[]
+  max_photos: number
+  max_photo_mb: number
+}
+
+/** Field names match the API, so its validation errors can be shown next to the fields. */
+export interface ReportDraft {
+  building_type: string
+  building_name: string
+  municipality: string
+  address: string
+  location_in_building: string
+  issues: string[]
+  description: string
+  noticed_on: string
+  previous_reports: string
+  photos: File[]
+}
+
+export type FieldErrors = Partial<Record<keyof ReportDraft, string>>
+
+export class ValidationError extends Error {
+  readonly fields: FieldErrors
+
+  constructor(fields: FieldErrors) {
+    super('Validation failed')
+    this.fields = fields
+  }
+}
+
+export class TooManyReportsError extends Error {}
+
+/** Errors are string lists, or for list fields sometimes an object of them keyed by item index. */
+function firstMessage(error: unknown): string {
+  if (typeof error === 'string') return error
+  if (error && typeof error === 'object') return firstMessage(Object.values(error)[0])
+  return ''
+}
+
+export async function fetchReportOptions(): Promise<ReportOptions> {
+  const response = await fetch('/api/report-options/')
+  if (!response.ok) throw new Error(`Unexpected status ${response.status}`)
+  return response.json()
+}
+
+/** Sends the report and returns its reference. */
+export async function submitReport(draft: ReportDraft): Promise<string> {
+  const body = new FormData()
+  for (const [name, value] of Object.entries(draft)) {
+    for (const item of Array.isArray(value) ? value : [value]) {
+      if (item) body.append(name, item)
+    }
+  }
+
+  const response = await fetch('/api/reports/', { method: 'POST', body })
+  if (response.status === 400) {
+    const errors: Record<string, unknown> = await response.json()
+    throw new ValidationError(
+      Object.fromEntries(Object.entries(errors).map(([name, error]) => [name, firstMessage(error)])),
+    )
+  }
+  if (response.status === 429) throw new TooManyReportsError()
+  if (!response.ok) throw new Error(`Unexpected status ${response.status}`)
+
+  const { reference }: { reference: string } = await response.json()
+  return reference
+}

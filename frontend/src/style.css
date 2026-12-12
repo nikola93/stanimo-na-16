@@ -36,6 +36,20 @@
     @apply text-xl font-bold;
   }
 
+  input:where(:not([type='checkbox'], [type='file'])),
+  select,
+  textarea {
+    @apply border-ink w-full rounded-none border-2 bg-white px-3 py-2.5 text-lg;
+  }
+
+  input[type='checkbox'] {
+    @apply accent-ink size-5 shrink-0;
+  }
+
+  [aria-invalid='true'] {
+    @apply border-minium;
+  }
+
   :focus-visible {
     @apply outline-minium outline-3 outline-offset-4;
   }
@@ -44,5 +58,11 @@
     html {
       scroll-behavior: auto;
     }
+  }
+}
+
+@layer components {
+  .button {
+    @apply bg-ink text-concrete hover:bg-minium inline-block px-6 py-4 text-lg font-bold disabled:opacity-60;
   }
 }

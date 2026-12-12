@@ -1,0 +1,144 @@
+from datetime import timedelta
+from io import BytesIO
+
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+from PIL import Image
+
+from .models import Report, ReportPhoto
+from .serializers import MAX_PHOTOS
+
+
+def make_photo(name="marko-markovic.jpg", image_format="JPEG", **save_options):
+    buffer = BytesIO()
+    Image.new("RGB", (40, 30), "red").save(buffer, format=image_format, **save_options)
+    return SimpleUploadedFile(name, buffer.getvalue())
+
+
+@override_settings(
+    STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+)
+class ReportApiTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.url = reverse("report-create")
+        self.data = {
+            "building_type": "school",
+            "building_name": "Osnovna škola",
+            "municipality": "Novi Sad",
+            "address": "Glavna 1",
+            "issues": ["cracks", "leak"],
+            "description": "Pukotina iznad vrata učionice.",
+        }
+
+    def test_creates_report_and_returns_only_reference(self):
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, 201, response.content)
+        report = Report.objects.get()
+        self.assertEqual(response.json(), {"reference": report.reference})
+        self.assertEqual(report.issues, ["cracks", "leak"])
+        self.assertEqual(report.status, Report.Status.NEW)
+
+    def test_required_fields(self):
+        response = self.client.post(self.url, {})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            set(response.json()),
+            {"building_type", "building_name", "municipality", "address", "issues", "description"},
+        )
+
+    def test_rejects_unknown_choices_and_future_date(self):
+        tomorrow = timezone.localdate() + timedelta(days=1)
+        response = self.client.post(
+            self.url,
+            self.data | {"municipality": "Atlantida", "issues": ["ghosts"], "noticed_on": tomorrow.isoformat()},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(set(response.json()), {"municipality", "issues", "noticed_on"})
+
+    def test_sender_cannot_set_status_or_reference(self):
+        self.client.post(self.url, self.data | {"status": "rejected", "reference": "HACKED00"})
+
+        report = Report.objects.get()
+        self.assertEqual(report.status, Report.Status.NEW)
+        self.assertNotEqual(report.reference, "HACKED00")
+
+    def test_photo_metadata_and_file_name_are_removed(self):
+        exif = Image.Exif()
+        exif[0x010F] = "SecretCamera"
+        photo = make_photo(exif=exif, comment=b"SecretComment", xmp=b"<x>SecretXmp</x>")
+        original = photo.read()
+        for secret in (b"SecretCamera", b"SecretComment", b"SecretXmp"):
+            self.assertIn(secret, original)
+        photo.seek(0)
+
+        response = self.client.post(self.url, self.data | {"photos": [photo]})
+
+        self.assertEqual(response.status_code, 201, response.content)
+        saved = ReportPhoto.objects.get()
+        self.assertNotIn("marko", saved.image.name)
+        with saved.image.open("rb") as file:
+            content = file.read()
+        self.assertNotIn(b"Secret", content)
+        with Image.open(BytesIO(content)) as image:
+            self.assertFalse(image.getexif())
+
+    def test_accepts_png_and_webp(self):
+        photos = [make_photo("a.png", "PNG"), make_photo("b.webp", "WEBP")]
+        response = self.client.post(self.url, self.data | {"photos": photos})
+
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(ReportPhoto.objects.count(), 2)
+
+    def test_rejects_bad_photos(self):
+        cases = {
+            "not an image": lambda: [SimpleUploadedFile("a.jpg", b"not an image")],
+            "unsupported format": lambda: [make_photo("a.gif", "GIF")],
+            "too many": lambda: [make_photo() for _ in range(MAX_PHOTOS + 1)],
+        }
+        for name, photos in cases.items():
+            with self.subTest(name):
+                response = self.client.post(self.url, self.data | {"photos": photos()})
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(set(response.json()), {"photos"})
+        self.assertFalse(Report.objects.exists())
+
+    def test_reports_cannot_be_listed(self):
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+
+    def test_submissions_are_throttled(self):
+        statuses = [self.client.post(self.url, self.data).status_code for _ in range(11)]
+
+        self.assertEqual(statuses, [201] * 10 + [429])
+
+    def test_options(self):
+        options = self.client.get(reverse("report-options")).json()
+
+        self.assertIn("Novi Sad", options["municipalities"])
+        self.assertIn({"value": "school", "label": "Škola, vrtić ili fakultet"}, options["building_types"])
+
+    def test_photos_are_visible_only_to_staff(self):
+        self.client.post(self.url, self.data | {"photos": [make_photo()]})
+        photo_url = reverse("admin:reports_photo", args=[ReportPhoto.objects.get().pk])
+
+        self.assertEqual(self.client.get(photo_url).status_code, 302)
+
+        self.client.force_login(get_user_model().objects.create_superuser("admin"))
+        response = self.client.get(photo_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "image/jpeg")
+        self.assertTrue(b"".join(response.streaming_content).startswith(b"\xff\xd8"))
+
+        page = self.client.get(reverse("admin:reports_report_change", args=[Report.objects.get().pk]))
+        self.assertContains(page, photo_url)
+        self.assertContains(page, "Pukotine u zidovima")

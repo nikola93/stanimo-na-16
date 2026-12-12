@@ -10,15 +10,15 @@ import VictimTally from './VictimTally.vue'
     <div class="mt-8 grid gap-8 md:grid-cols-[3fr_2fr] md:items-end">
       <p class="max-w-[34ch] text-xl leading-snug sm:text-2xl">{{ hero.lead }}</p>
       <div class="flex flex-col items-start gap-4 md:items-end">
-        <a :href="hero.primaryAction.href" class="bg-ink text-concrete hover:bg-minium px-6 py-4 text-lg font-bold">
+        <RouterLink :to="hero.primaryAction.href" class="button">
           {{ hero.primaryAction.label }}
-        </a>
-        <a
-          :href="hero.secondaryAction.href"
+        </RouterLink>
+        <RouterLink
+          :to="hero.secondaryAction.href"
           class="py-1 text-lg font-semibold underline decoration-2 underline-offset-4 hover:decoration-4"
         >
           {{ hero.secondaryAction.label }}
-        </a>
+        </RouterLink>
       </div>
     </div>
 

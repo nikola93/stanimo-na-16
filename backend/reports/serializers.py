@@ -1,0 +1,75 @@
+from django.db import transaction
+from django.utils import timezone
+from rest_framework import serializers
+
+from .images import anonymize_photo
+from .models import Issue, Report, ReportPhoto
+
+MAX_PHOTOS = 5
+MAX_PHOTO_MB = 10
+PHOTO_FORMATS = {"JPEG", "PNG", "WEBP"}
+
+
+class ReportSerializer(serializers.ModelSerializer):
+    issues = serializers.ListField(
+        child=serializers.ChoiceField(choices=Issue.choices),
+        allow_empty=False,
+        error_messages={
+            "required": "Izaberite bar jednu stavku.",
+            "empty": "Izaberite bar jednu stavku.",
+        },
+    )
+    photos = serializers.ListField(
+        child=serializers.ImageField(
+            error_messages={"invalid_image": "Fajl nije ispravna fotografija."},
+        ),
+        max_length=MAX_PHOTOS,
+        required=False,
+        write_only=True,
+        error_messages={"max_length": "Možete da pošaljete najviše {max_length} fotografija."},
+    )
+
+    class Meta:
+        model = Report
+        fields = [
+            "reference",
+            "building_type",
+            "building_name",
+            "municipality",
+            "address",
+            "issues",
+            "location_in_building",
+            "description",
+            "noticed_on",
+            "previous_reports",
+            "photos",
+        ]
+        read_only_fields = ["reference"]
+
+    def validate_issues(self, issues):
+        return list(dict.fromkeys(issues))
+
+    def validate_noticed_on(self, noticed_on):
+        if noticed_on and noticed_on > timezone.localdate():
+            raise serializers.ValidationError("Datum ne može da bude u budućnosti.")
+        return noticed_on
+
+    def validate_photos(self, photos):
+        for photo in photos:
+            if photo.size > MAX_PHOTO_MB * 1024 * 1024:
+                raise serializers.ValidationError(f"Fotografija može da ima najviše {MAX_PHOTO_MB} MB.")
+            if photo.image.format not in PHOTO_FORMATS:
+                raise serializers.ValidationError("Fotografija mora da bude u formatu JPEG, PNG ili WebP.")
+        return photos
+
+    def create(self, validated_data):
+        images = [anonymize_photo(photo) for photo in validated_data.pop("photos", [])]
+        with transaction.atomic():
+            report = super().create(validated_data)
+            for image in images:
+                ReportPhoto.objects.create(report=report, image=image)
+        return report
+
+    def to_representation(self, report):
+        # The sender needs only the reference; nothing else is echoed back.
+        return {"reference": report.reference}
