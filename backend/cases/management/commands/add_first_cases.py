@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from django.core.files import File
+from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
@@ -21,8 +21,11 @@ class Command(BaseCommand):
             events, sources = fields.pop("events"), fields.pop("sources")
             fields["text"] = "\n".join(fields["text"])
             fields["demands"] = "\n".join(fields["demands"])
-            with (FOLDER / fields.pop("image")).open("rb") as image, transaction.atomic():
-                case = Case.objects.create(**fields, image=File(image), is_published=True)
+            image = fields.pop("image", None)
+            if image:
+                fields["image"] = ContentFile((FOLDER / image).read_bytes(), name=image)
+            with transaction.atomic():
+                case = Case.objects.create(**fields, is_published=True)
                 CaseEvent.objects.bulk_create(CaseEvent(case=case, **event) for event in events)
                 CaseSource.objects.bulk_create(CaseSource(case=case, **source) for source in sources)
             self.stdout.write(f"{case.slug}: added")

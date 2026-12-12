@@ -131,7 +131,7 @@ class CaseTests(TestCase):
         for _ in range(2):
             call_command("add_first_cases", stdout=StringIO())
 
-        self.assertEqual(Case.objects.count(), 3)
+        self.assertEqual(Case.objects.count(), 4)
         self.assertEqual(Case.objects.get(slug="prokop").title, "Izmenjen naslov")
         case = Case.objects.get(slug="gak-visegradska")
         self.assertTrue(case.image and case.events.exists() and case.sources.exists())

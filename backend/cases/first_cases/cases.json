@@ -1,5 +1,195 @@
 [
   {
+    "title": "Deseta gimnazija",
+    "slug": "deseta-gimnazija",
+    "place": "Deseta gimnazija „Mihajlo Pupin“, Novi Beograd",
+    "summary": "Profesorka i roditelj upozoravaju da krov prokišnjava, da je instalacija dotrajala i da gromobran ne radi. Protivpožarna inspekcija je, prema otvorenom pismu, naložila mere. Potvrdu da su sprovedene nismo našli.",
+    "text": [
+      "## Šta kaže profesorka",
+      "",
+      "Profesorka srpskog jezika u otvorenom pismu navodi da zgrada spada u drugu kategoriju ugroženosti od požara, sa povećanim rizikom. Piše da je inspektor utvrdio nezakonitost u postupanju i izrekao mere da se ona otkloni.",
+      "",
+      "Prema njenim rečima, uprava škole i zaposleni su uradili šta su mogli, a novac za popravke se godinama uzalud traži.",
+      "",
+      "## Šta kaže roditelj",
+      "",
+      "Roditelj u javnoj objavi navodi da su i škola i inspekcija ispoštovale proceduru, ali da problemi nisu rešeni. Pita ministra, grad, školu i roditelje dokle će se odgovornost skrivati iza papira.",
+      "",
+      "## Šta se još ne zna",
+      "",
+      "Navode iz pisma i objave nismo mogli nezavisno da proverimo. Do 12. decembra 2026. nismo našli objavljen zapisnik inspekcije, odgovor škole ili Ministarstva prosvete, niti potvrdu da su naložene mere sprovedene.",
+      "",
+      "Ne znamo ni da li je hidroizolacija krova, planirana 2022. godine, zaista urađena."
+    ],
+    "demands": [
+      "Objavite zapisnik protivpožarne inspekcije i rok za svaku naloženu meru.",
+      "Proverite krov, elektroinstalaciju, gromobran i hidrantsku mrežu i hitno otklonite sve kvarove.",
+      "Obezbedite novac za popravke i objavite ko je za njih odgovoran."
+    ],
+    "events": [
+      {
+        "date": "2022-11-01",
+        "precision": "day",
+        "text": "Školski odbor u plan nabavki dodaje hidroizolaciju krova iznad fiskulturne sale i školskog ulaza, procenjenu na oko 4,6 miliona dinara bez PDV-a."
+      },
+      {
+        "date": "2024-10-30",
+        "precision": "day",
+        "text": "Sektor za vanredne situacije MUP-a nalaže nadzor u školi, navodi se u otvorenom pismu profesorke."
+      },
+      {
+        "date": "2025-03-11",
+        "precision": "day",
+        "text": "Objavljeno je otvoreno pismo profesorke. U njemu piše da krov prokišnjava i ugrožava dotrajalu instalaciju, da u nekim prostorijama vire žice, da gromobran nije u funkciji i da na zidovima učionica i biblioteke ima buđi."
+      },
+      {
+        "date": "2026-12-05",
+        "precision": "day",
+        "text": "Roditelj u javnoj objavi tvrdi da za dve godine nijedan bezbednosni problem nije rešen. Navodi neispravan gromobran, instalacije koje pucketaju u zidovima dok krov prokišnjava, neispravnu hidrantsku mrežu i nalaz protivpožarne inspekcije sa više od deset tačaka."
+      }
+    ],
+    "sources": [
+      {
+        "publisher": "LinkedIn, javna objava roditelja",
+        "title": "Direktorka škole je ispoštovala proceduru. Inspekcija takođe",
+        "url": "https://www.linkedin.com/posts/vuk-spasojevic-1869161a_direktorka-%C5%A1kole-je-ispo%C5%A1tovala-proceduru-share-7534874188143194112-3ju2/",
+        "published_on": "2026-12-05"
+      },
+      {
+        "publisher": "Nova.rs",
+        "title": "Otvoreno pismo profesorke Desete gimnazije",
+        "url": "https://nova.rs/vesti/drustvo/otvoreno-pismo-profesorke-desete-gimnazije/",
+        "published_on": "2025-03-11"
+      },
+      {
+        "publisher": "Radar",
+        "title": "Ne možete nam staviti mozak u čašu kao protezu",
+        "url": "https://radar.nova.rs/drustvo/deseta-gimnazija-otvoreno-pismo-nadleznima/",
+        "published_on": "2025-03-11"
+      },
+      {
+        "publisher": "Deseta gimnazija, preko veb-arhive",
+        "title": "Odluka o izmeni plana javnih nabavki za 2022. godinu",
+        "url": "https://web.archive.org/web/20251028094459/https://www.xgimnazija.edu.rs/uploads/javne%20nabavke.pdf",
+        "published_on": "2022-11-01"
+      }
+    ]
+  },
+  {
+    "title": "Porodilište u Višegradskoj",
+    "slug": "gak-visegradska",
+    "place": "Klinika za ginekologiju i akušerstvo UKCS, Beograd",
+    "summary": "Tokom rekonstrukcije prvo je pao deo plafona, a zatim su se pojavile pukotine u zidovima. Pacijentkinje i bebe su premeštene, a zvaničan uzrok još nije poznat.",
+    "image": "gak-visegradska.jpg",
+    "image_alt": "Višespratna žuto-crvena zgrada klinike iznad zelene padine",
+    "image_caption": "Zgrada klinike, april 2022. Foto: BrackoNe, Panoramax, CC BY-SA 4.0, isečeno",
+    "image_source": "https://api.panoramax.xyz/#focus=pic&pic=be579d2b-8346-4a7f-913e-70cfb921b95d",
+    "text": [
+      "## Šta kažu zaposleni",
+      "",
+      "Zaposlena na klinici rekla je za Danas da je sve počelo 10. oktobra, kada se obrušio plafon na neonatologiji. Tvrdi i da se o novim oštećenjima ćutalo bar dva dana.",
+      "",
+      "## Šta kaže inspekcija",
+      "",
+      "Prema dokumentu u koji je N1 imao uvid, građevinska inspekcija je preliminarno ocenila da oštećenje ne ukazuje na neposrednu ugroženost stabilnosti i bezbednosti zgrade.",
+      "",
+      "U istom dokumentu piše da se pukotina od prizemlja ka vrhu širi od nekoliko milimetara do nekoliko centimetara. Naloženi su obustava radova i geodetsko snimanje zgrade i tla.",
+      "",
+      "## Šta se još ne zna",
+      "",
+      "Do 12. decembra 2026. nismo našli objavljen zvaničan nalaz o uzroku pukotina, niti o tome da li su povezane sa padom plafona.",
+      "",
+      "Građevinski fakultet u Beogradu saopštio je da je ispitivao samo kvalitet materijala ugrađenih u zgradu, a ne njenu stabilnost i bezbednost."
+    ],
+    "demands": [
+      "Objavite ceo nalaz o stanju zgrade, padu plafona i uzroku pukotina.",
+      "Objavite ko je procenio da klinika može bezbedno da radi tokom rekonstrukcije.",
+      "Ne vraćajte pacijentkinje i zaposlene u zgradu bez javnog i potpisanog nalaza da je bezbedna."
+    ],
+    "events": [
+      {
+        "date": "2025-09-01",
+        "precision": "month",
+        "text": "Počinje rekonstrukcija zgrade. Klinika za to vreme radi u drugom delu istog objekta."
+      },
+      {
+        "date": "2026-10-10",
+        "precision": "day",
+        "text": "Pada deo spuštenog plafona. Klinički centar kasnije navodi da je prostorija bila prazna, da niko nije povređen i da su bebe iz drugih soba na tom spratu premeštene iz predostrožnosti. Izvori nedeljnika Vreme tvrde da je povređena medicinska sestra."
+      },
+      {
+        "date": "2026-11-26",
+        "precision": "day",
+        "text": "Prema svedočenjima zaposlenih, načelnici odeljenja dobijaju obaveštenje o novim pukotinama od četvrtog sprata do nivoa −2, uz tvrdnju da rizika nema."
+      },
+      {
+        "date": "2026-11-30",
+        "precision": "day",
+        "text": "Ministarstvo zdravlja nalaže hitno iseljenje klinike zbog pukotina na zidovima."
+      },
+      {
+        "date": "2026-12-01",
+        "precision": "day",
+        "text": "Pacijentkinje i bebe se premeštaju u druge ustanove. Tužilaštvo otvara predmet, a građevinska inspekcija nalaže obustavu radova."
+      },
+      {
+        "date": "2026-12-09",
+        "precision": "day",
+        "text": "Dogovoreno je da se porodilište privremeno preseli u staru zgradu Urgentnog centra, kada inspekcije odobre taj prostor."
+      }
+    ],
+    "sources": [
+      {
+        "publisher": "Insajder",
+        "title": "Kontić Vučinić: Porodilište, neonatologija i operaciona sala iz Višegradske sele se u stari Urgentni centar za sedam do deset dana",
+        "url": "https://insajder.net/prenosimo/kontic-vucinic-porodiliste-neonatologija-i-operaciona-sala-iz-visegradske-sele-se-u-stari-urgentni-centar-za-sedam-do-deset-dana",
+        "published_on": "2026-12-10"
+      },
+      {
+        "publisher": "N1",
+        "title": "Postignut okvirni dogovor: Stari Urgentni centar moguća nova lokacija za porodilište iz Višegradske, čeka se inspekcija",
+        "url": "https://n1info.rs/vesti/postignut-okvirni-dogovor-stari-urgentni-centar-moguca-nova-lokacija-za-porodiliste-iz-visegradske-ceka-se-inspekcija/",
+        "published_on": "2026-12-09"
+      },
+      {
+        "publisher": "Beta, preko Naslovi.net",
+        "title": "Građevinski fakultet: Nismo ispitivali stabilnost zgrade GAK u Višegradskoj",
+        "url": "https://naslovi.net/2026-12-08/beta/gradjevinski-fakultet-nismo-ispitivali-stabilnost-zgrade-gak-u-visegradskoj/42712336",
+        "published_on": "2026-12-08"
+      },
+      {
+        "publisher": "Insajder",
+        "title": "Od obećanja o modernoj klinici do pukotina na zidovima i izmeštanja: Šta se dešava u GAK-u u Višegradskoj",
+        "url": "https://insajder.net/teme/od-obecanja-o-modernoj-klinici-do-pukotina-na-zidovima-i-evakuacije-sta-se-desava-u-gak-u-u-visegradskoj-video",
+        "published_on": "2026-12-01"
+      },
+      {
+        "publisher": "Danas",
+        "title": "Evakuišu se bebe i porodilje iz Višegradske, zaposleni tvrde da se dva dana ćutalo da su zidovi pukli",
+        "url": "https://www.danas.rs/vesti/drustvo/iseljavanje-iz-gak/",
+        "published_on": "2026-12-01"
+      },
+      {
+        "publisher": "Beta, preko Naslovi.net",
+        "title": "Univerzitetski klinički centar Srbije potvrdio da je otpao deo plafona u GAK Višegradska",
+        "url": "https://naslovi.net/2026-10-21/beta/univerzitetski-klinicki-centar-srbije-potvrdio-da-je-otpao-deo-plafona-u-gak-visegradska/42513664",
+        "published_on": "2026-10-21"
+      },
+      {
+        "publisher": "Nova.rs",
+        "title": "Šta je građevinska inspekcija zaključila o oštećenjima zgrade GAK Višegradska",
+        "url": "https://nova.rs/vesti/drustvo/sta-je-gradjevinska-inspekcija-zakljucila-o-ostecenjima-zgrade-gak-visegradska/",
+        "published_on": "2026-12-02"
+      },
+      {
+        "publisher": "Nova.rs",
+        "title": "Studenti objavili svedočanstva zaposlenih o dešavanjima u Višegradskoj",
+        "url": "https://nova.rs/vesti/drustvo/studenti-objavili-svedocanstva-zaposlenih-o-desavanjima-u-visegradskoj",
+        "published_on": "2026-12-03"
+      }
+    ]
+  },
+  {
     "title": "Stanica Prokop",
     "slug": "prokop",
     "place": "Železnička stanica Beograd Centar",
@@ -147,120 +337,6 @@
         "title": "„Prokop“ ponovo prokišnjava",
         "url": "https://www.danas.rs/vesti/beograd/foto-prokop-ponovo-prokisnjava/",
         "published_on": "2023-01-31"
-      }
-    ]
-  },
-  {
-    "title": "Porodilište u Višegradskoj",
-    "slug": "gak-visegradska",
-    "place": "Klinika za ginekologiju i akušerstvo UKCS, Beograd",
-    "summary": "Tokom rekonstrukcije prvo je pao deo plafona, a zatim su se pojavile pukotine u zidovima. Pacijentkinje i bebe su premeštene, a zvaničan uzrok još nije poznat.",
-    "image": "gak-visegradska.jpg",
-    "image_alt": "Višespratna žuto-crvena zgrada klinike iznad zelene padine",
-    "image_caption": "Zgrada klinike, april 2022. Foto: BrackoNe, Panoramax, CC BY-SA 4.0, isečeno",
-    "image_source": "https://api.panoramax.xyz/#focus=pic&pic=be579d2b-8346-4a7f-913e-70cfb921b95d",
-    "text": [
-      "## Šta kažu zaposleni",
-      "",
-      "Zaposlena na klinici rekla je za Danas da je sve počelo 10. oktobra, kada se obrušio plafon na neonatologiji. Tvrdi i da se o novim oštećenjima ćutalo bar dva dana.",
-      "",
-      "## Šta kaže inspekcija",
-      "",
-      "Prema dokumentu u koji je N1 imao uvid, građevinska inspekcija je preliminarno ocenila da oštećenje ne ukazuje na neposrednu ugroženost stabilnosti i bezbednosti zgrade.",
-      "",
-      "U istom dokumentu piše da se pukotina od prizemlja ka vrhu širi od nekoliko milimetara do nekoliko centimetara. Naloženi su obustava radova i geodetsko snimanje zgrade i tla.",
-      "",
-      "## Šta se još ne zna",
-      "",
-      "Do 12. decembra 2026. nismo našli objavljen zvaničan nalaz o uzroku pukotina, niti o tome da li su povezane sa padom plafona.",
-      "",
-      "Građevinski fakultet u Beogradu saopštio je da je ispitivao samo kvalitet materijala ugrađenih u zgradu, a ne njenu stabilnost i bezbednost."
-    ],
-    "demands": [
-      "Objavite ceo nalaz o stanju zgrade, padu plafona i uzroku pukotina.",
-      "Objavite ko je procenio da klinika može bezbedno da radi tokom rekonstrukcije.",
-      "Ne vraćajte pacijentkinje i zaposlene u zgradu bez javnog i potpisanog nalaza da je bezbedna."
-    ],
-    "events": [
-      {
-        "date": "2025-09-01",
-        "precision": "month",
-        "text": "Počinje rekonstrukcija zgrade. Klinika za to vreme radi u drugom delu istog objekta."
-      },
-      {
-        "date": "2026-10-10",
-        "precision": "day",
-        "text": "Pada deo spuštenog plafona. Klinički centar kasnije navodi da je prostorija bila prazna, da niko nije povređen i da su bebe iz drugih soba na tom spratu premeštene iz predostrožnosti. Izvori nedeljnika Vreme tvrde da je povređena medicinska sestra."
-      },
-      {
-        "date": "2026-11-26",
-        "precision": "day",
-        "text": "Prema svedočenjima zaposlenih, načelnici odeljenja dobijaju obaveštenje o novim pukotinama od četvrtog sprata do nivoa −2, uz tvrdnju da rizika nema."
-      },
-      {
-        "date": "2026-11-30",
-        "precision": "day",
-        "text": "Ministarstvo zdravlja nalaže hitno iseljenje klinike zbog pukotina na zidovima."
-      },
-      {
-        "date": "2026-12-01",
-        "precision": "day",
-        "text": "Pacijentkinje i bebe se premeštaju u druge ustanove. Tužilaštvo otvara predmet, a građevinska inspekcija nalaže obustavu radova."
-      },
-      {
-        "date": "2026-12-09",
-        "precision": "day",
-        "text": "Dogovoreno je da se porodilište privremeno preseli u staru zgradu Urgentnog centra, kada inspekcije odobre taj prostor."
-      }
-    ],
-    "sources": [
-      {
-        "publisher": "Insajder",
-        "title": "Kontić Vučinić: Porodilište, neonatologija i operaciona sala iz Višegradske sele se u stari Urgentni centar za sedam do deset dana",
-        "url": "https://insajder.net/prenosimo/kontic-vucinic-porodiliste-neonatologija-i-operaciona-sala-iz-visegradske-sele-se-u-stari-urgentni-centar-za-sedam-do-deset-dana",
-        "published_on": "2026-12-10"
-      },
-      {
-        "publisher": "N1",
-        "title": "Postignut okvirni dogovor: Stari Urgentni centar moguća nova lokacija za porodilište iz Višegradske, čeka se inspekcija",
-        "url": "https://n1info.rs/vesti/postignut-okvirni-dogovor-stari-urgentni-centar-moguca-nova-lokacija-za-porodiliste-iz-visegradske-ceka-se-inspekcija/",
-        "published_on": "2026-12-09"
-      },
-      {
-        "publisher": "Beta, preko Naslovi.net",
-        "title": "Građevinski fakultet: Nismo ispitivali stabilnost zgrade GAK u Višegradskoj",
-        "url": "https://naslovi.net/2026-12-08/beta/gradjevinski-fakultet-nismo-ispitivali-stabilnost-zgrade-gak-u-visegradskoj/42712336",
-        "published_on": "2026-12-08"
-      },
-      {
-        "publisher": "Insajder",
-        "title": "Od obećanja o modernoj klinici do pukotina na zidovima i izmeštanja: Šta se dešava u GAK-u u Višegradskoj",
-        "url": "https://insajder.net/teme/od-obecanja-o-modernoj-klinici-do-pukotina-na-zidovima-i-evakuacije-sta-se-desava-u-gak-u-u-visegradskoj-video",
-        "published_on": "2026-12-01"
-      },
-      {
-        "publisher": "Danas",
-        "title": "Evakuišu se bebe i porodilje iz Višegradske, zaposleni tvrde da se dva dana ćutalo da su zidovi pukli",
-        "url": "https://www.danas.rs/vesti/drustvo/iseljavanje-iz-gak/",
-        "published_on": "2026-12-01"
-      },
-      {
-        "publisher": "Beta, preko Naslovi.net",
-        "title": "Univerzitetski klinički centar Srbije potvrdio da je otpao deo plafona u GAK Višegradska",
-        "url": "https://naslovi.net/2026-10-21/beta/univerzitetski-klinicki-centar-srbije-potvrdio-da-je-otpao-deo-plafona-u-gak-visegradska/42513664",
-        "published_on": "2026-10-21"
-      },
-      {
-        "publisher": "Nova.rs",
-        "title": "Šta je građevinska inspekcija zaključila o oštećenjima zgrade GAK Višegradska",
-        "url": "https://nova.rs/vesti/drustvo/sta-je-gradjevinska-inspekcija-zakljucila-o-ostecenjima-zgrade-gak-visegradska/",
-        "published_on": "2026-12-02"
-      },
-      {
-        "publisher": "Nova.rs",
-        "title": "Studenti objavili svedočanstva zaposlenih o dešavanjima u Višegradskoj",
-        "url": "https://nova.rs/vesti/drustvo/studenti-objavili-svedocanstva-zaposlenih-o-desavanjima-u-visegradskoj",
-        "published_on": "2026-12-03"
       }
     ]
   }
