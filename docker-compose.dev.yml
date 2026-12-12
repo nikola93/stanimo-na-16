@@ -1,6 +1,7 @@
 # Development stack with hot reload. Copy .docker.example.env to .docker.env, then:
 #   docker compose -f docker-compose.dev.yml up --build
 # The source folders are bind-mounted, so code changes are picked up without a rebuild.
+# The backend and frontend also restart if they crash, because a stopped dev server means no hot reload.
 name: stanimo-na-16-dev
 
 services:
@@ -23,6 +24,7 @@ services:
     build:
       context: ./backend
       dockerfile: dev.Dockerfile
+    restart: on-failure
     env_file:
       - ./.docker.env
     ports:
@@ -38,6 +40,7 @@ services:
     build:
       context: ./frontend
       dockerfile: dev.Dockerfile
+    restart: on-failure
     environment:
       API_PROXY_TARGET: "http://backend:8000"
     ports:
