@@ -5,7 +5,7 @@ import { site } from '../content/landing'
 <template>
   <header class="mx-auto max-w-6xl px-5 sm:px-8">
     <div class="border-ink flex flex-wrap items-center justify-between gap-x-8 gap-y-2 border-b-2 py-3">
-      <RouterLink to="/" class="text-lg font-extrabold">{{ site.name }}</RouterLink>
+      <RouterLink to="/" class="text-lg font-extrabold">{{ site.headerText }}</RouterLink>
       <nav aria-label="Glavna navigacija">
         <ul class="flex flex-wrap gap-x-4 sm:gap-x-8">
           <li v-for="link in site.nav" :key="link.href">

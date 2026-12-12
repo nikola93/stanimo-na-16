@@ -15,7 +15,8 @@ export interface TextItem {
 }
 
 export const site = {
-  name: 'Stanimo na 16!',
+  name: 'Bezbedna gradnja, bezbedni objekti!',
+  headerText: 'Bezbedna gradnja, bezbedni objekti!',
   nav: [
     { label: 'Objekti', href: '/#objekti' },
     { label: 'Zahtevi', href: '/#zahtevi' },
@@ -26,7 +27,7 @@ export const site = {
 
 export const hero = {
   title: 'Stanimo na 16.',
-  lead: 'U padu nadstrešnice na Železničkoj stanici u Novom Sadu život je izgubilo 16 ljudi. Taj broj ne sme da raste!',
+  lead: 'U padu nadstrešnice na Železničkoj stanici u Novom Sadu život je izgubilo 16 ljudi. Taj broj ne sme da nastavi da raste!',
   primaryAction: { label: 'Pročitajte zahteve', href: '/#zahtevi' },
   secondaryAction: { label: 'Prijavite nebezbedan objekat', href: '/prijava' },
   victims: 16,
