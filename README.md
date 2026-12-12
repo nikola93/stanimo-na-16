@@ -55,26 +55,25 @@ The site gets its own system user, `stanimo`, so other sites on the server canno
 2. On the server, as root in that folder, for the first deployment:
 
    ```bash
-   apt install python3-venv restic rsync
+   apt install --no-install-recommends python3-venv restic rclone rsync
    useradd --system --home-dir /var/lib/stanimo-na-16 --shell /usr/sbin/nologin stanimo
    runuser -u postgres -- createuser stanimo
    runuser -u postgres -- createdb --owner stanimo stanimo
    mkdir -p /opt/stanimo-na-16 /etc/stanimo-na-16
    python3 -m venv /opt/stanimo-na-16/venv
    install -m 640 -g stanimo deploy/backend.example.env /etc/stanimo-na-16/backend.env
-   install -m 600 deploy/backup.example.env /etc/stanimo-na-16/backup.env
    cp deploy/*.service deploy/*.timer /etc/systemd/system/
    cp deploy/nginx.conf /etc/nginx/sites-available/stanimo-na-16
    ```
 
-   Fill in the two `.env` files, get a certificate with `certbot certonly --nginx --deploy-hook "systemctl reload nginx" -d bezbednagradnja.org -d www.bezbednagradnja.org`, and link the nginx site in `sites-enabled`.
+   Fill in `backend.env`, get a certificate with `certbot certonly --nginx --deploy-hook "systemctl reload nginx" -d bezbednagradnja.org -d www.bezbednagradnja.org`, and link the nginx site in `sites-enabled`.
 
 3. For the first and every later deployment:
 
    ```bash
    rsync -a --delete --exclude .env --exclude media backend/ /opt/stanimo-na-16/backend/
    ln -sfn /etc/stanimo-na-16/backend.env /opt/stanimo-na-16/backend/.env
-   install -m 755 deploy/backup.sh /opt/stanimo-na-16/
+   install -m 755 deploy/backup.sh deploy/connect-drive.sh /opt/stanimo-na-16/
    /opt/stanimo-na-16/venv/bin/pip install -r backend/requirements.txt
    cd /opt/stanimo-na-16/backend
    runuser -u stanimo -- ../venv/bin/python manage.py migrate
@@ -87,17 +86,25 @@ The site gets its own system user, `stanimo`, so other sites on the server canno
 
 ### Backups
 
-Every night, [restic](https://restic.net/) sends an encrypted copy of the database and the photos to the storage in `/etc/stanimo-na-16/backup.env`, and keeps the last 14 days. Set it up once, as root:
+Every night, [restic](https://restic.net/) sends an encrypted copy of the database and the photos to Google Drive through [rclone](https://rclone.org/drive/), and keeps the last 14 days. Google cannot read the copies, and rclone sees only the files that it made, not the rest of the Drive. Set it up once:
+
+1. With the Google account whose Drive will hold the copies, create a "Desktop app" client on the [personal mode page](https://console.cloud.google.com/auth/overview/personal), and turn on the [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) in the same project.
+2. From your own computer, run this, paste the client ID and secret, and open the link that it prints:
+
+   ```bash
+   ssh -t -L 53682:127.0.0.1:53682 <server> /opt/stanimo-na-16/connect-drive.sh
+   ```
+
+3. Keep the client ID, the client secret and the password that it shows in a password manager. They are needed to open the copies if the server is lost.
+4. On the server, as root: `systemctl enable --now stanimo-na-16-backup.timer`, and `systemctl start stanimo-na-16-backup` for the first copy.
+
+To use the copies, load the settings as root first. `restic snapshots` then lists them.
 
 ```bash
-set -a && . /etc/stanimo-na-16/backup.env && set +a
-restic init
-systemctl enable --now stanimo-na-16-backup.timer
-systemctl start stanimo-na-16-backup
-restic snapshots
+set -a && . /etc/stanimo-na-16/backup.env && RCLONE_CONFIG=/etc/stanimo-na-16/rclone.conf && set +a
 ```
 
-To restore into an empty database, with the same variables loaded:
+To restore into an empty database:
 
 ```bash
 restic dump --tag database latest database.dump | runuser -u stanimo -- pg_restore --no-owner --dbname=stanimo

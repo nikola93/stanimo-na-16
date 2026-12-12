@@ -9,6 +9,11 @@ Type=oneshot
 User=stanimo
 Group=stanimo
 EnvironmentFile=/etc/stanimo-na-16/backup.env
+# Only root can read the key for Google Drive. Each run gets its own copy, because rclone writes to that file.
+RuntimeDirectory=stanimo-na-16-backup
+RuntimeDirectoryMode=0700
+Environment=RCLONE_CONFIG=/run/stanimo-na-16-backup/rclone.conf
+ExecStartPre=+/usr/bin/install -m 600 -o stanimo -g stanimo /etc/stanimo-na-16/rclone.conf /run/stanimo-na-16-backup/rclone.conf
 ExecStart=/opt/stanimo-na-16/backup.sh
 CacheDirectory=stanimo-na-16
 Environment=RESTIC_CACHE_DIR=/var/cache/stanimo-na-16
