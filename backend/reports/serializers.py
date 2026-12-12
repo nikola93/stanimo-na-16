@@ -3,11 +3,16 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from .images import anonymize_photo
-from .models import Issue, Report, ReportPhoto
+from .models import Issue, Report, ReportPhoto, municipality_choices
 
 MAX_PHOTOS = 5
 MAX_PHOTO_MB = 10
 PHOTO_FORMATS = {"JPEG", "PNG", "WEBP"}
+
+
+class AddressSearchSerializer(serializers.Serializer):
+    address = serializers.CharField(max_length=300)
+    municipality = serializers.ChoiceField(choices=municipality_choices(), allow_blank=True, default="")
 
 
 class ReportSerializer(serializers.ModelSerializer):
@@ -37,6 +42,8 @@ class ReportSerializer(serializers.ModelSerializer):
             "building_name",
             "municipality",
             "address",
+            "latitude",
+            "longitude",
             "issues",
             "location_in_building",
             "description",
@@ -61,6 +68,11 @@ class ReportSerializer(serializers.ModelSerializer):
             if photo.image.format not in PHOTO_FORMATS:
                 raise serializers.ValidationError("Fotografija mora da bude u formatu JPEG, PNG ili WebP.")
         return photos
+
+    def validate(self, data):
+        if (data.get("latitude") is None) != (data.get("longitude") is None):
+            raise serializers.ValidationError({"latitude": "Mesto na mapi nije ispravno. Postavite pin ponovo."})
+        return data
 
     def create(self, validated_data):
         images = [anonymize_photo(photo) for photo in validated_data.pop("photos", [])]

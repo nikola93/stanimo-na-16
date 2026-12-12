@@ -12,6 +12,7 @@ import {
 } from '../api/reports'
 import DatePicker from '../components/DatePicker.vue'
 import FormField from '../components/FormField.vue'
+import LocationPicker from '../components/LocationPicker.vue'
 import PhotoPicker from '../components/PhotoPicker.vue'
 import SearchSelect from '../components/SearchSelect.vue'
 import SelectField from '../components/SelectField.vue'
@@ -23,6 +24,8 @@ function emptyDraft(): ReportDraft {
     building_name: '',
     municipality: '',
     address: '',
+    latitude: '',
+    longitude: '',
     location_in_building: '',
     issues: [],
     description: '',
@@ -35,6 +38,8 @@ function emptyDraft(): ReportDraft {
 const options = ref<ReportOptions>()
 const optionsFailed = ref(false)
 const draft = ref(emptyDraft())
+/** The address once it is typed to the end, for the search on the map. */
+const finishedAddress = ref('')
 const errors = ref<FieldErrors>({})
 const formError = ref('')
 const submitting = ref(false)
@@ -93,6 +98,7 @@ async function submit() {
   try {
     reference.value = await submitReport(draft.value)
     draft.value = emptyDraft()
+    finishedAddress.value = ''
     await nextTick()
     successTitle.value?.focus()
     window.scrollTo({ top: 0 })
@@ -184,8 +190,25 @@ async function submit() {
             :hint="copy.building.addressHint"
             :error="errors.address"
           >
-            <input v-bind="field" v-model="draft.address" type="text" maxlength="300" autocomplete="off" required />
+            <input
+              v-bind="field"
+              v-model="draft.address"
+              type="text"
+              maxlength="300"
+              autocomplete="off"
+              required
+              @change="finishedAddress = draft.address.trim()"
+            />
           </FormField>
+          <LocationPicker
+            v-model:latitude="draft.latitude"
+            v-model:longitude="draft.longitude"
+            :address="finishedAddress"
+            :municipality="draft.municipality"
+            :center="options.municipality_centers[draft.municipality]"
+            :error="errors.latitude ?? errors.longitude"
+            @update:latitude="((errors.latitude = undefined), (errors.longitude = undefined))"
+          />
         </fieldset>
 
         <fieldset class="space-y-7">

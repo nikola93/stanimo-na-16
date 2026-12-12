@@ -50,14 +50,29 @@ Every push to `main` publishes the frontend to https://nikola93.github.io/stanim
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /api/report-options/` | Choices and limits for the form |
+| `POST /api/address-search/` | Finds an address, so that the map in the form can open there |
 | `POST /api/reports/` | Creates a report (`multipart/form-data`, up to 5 photos of 10 MB) and returns its reference |
 
 There is no public endpoint for reading reports.
+
+### Address search
+
+The search uses the public [Nominatim](https://nominatim.org/) server, which has a strict [usage policy](https://operations.osmfoundation.org/policies/nominatim/): at most one request per second for the whole site, a moderate number of users, no search while typing, and cached results. `backend/reports/geocoding.py` follows it. Before going live:
+
+- Set `GEOCODER_USER_AGENT` to the name and address of the site.
+- With more than one backend worker, set up a cache that they share, so that the limit holds for all of them.
+- For a lot of traffic, set `GEOCODER_URL` to a paid or self-hosted Nominatim server.
+
+### Satellite images
+
+The map offers a satellite view when `VITE_SATELLITE_TILES` is set. Locally, `docker-compose.dev.yml` sets it to the World Imagery tiles of Esri. A public site needs a free [ArcGIS Location Platform](https://location.arcgis.com/) account and its API key, so the preview on GitHub Pages has no satellite view.
 
 ### Anonymity
 
 - The database has no field for the sender, and IP addresses are not written to it. They are held only in memory, to limit how many reports one address can send per hour.
 - Photos are re-encoded on upload, which removes the GPS position, device data and original file name. They can be opened only by signed-in staff.
+- The map in the form loads from OpenStreetMap only after the visitor opens it, because its servers then see the visitor's IP address.
+- The address search goes through the backend, so the search server does not see the visitor. Addresses are not logged.
 - Before going live, turn off or anonymize IP logging in the web server and hosting, and set `NUM_PROXIES` to the number of reverse proxies.
 
 ## Credits

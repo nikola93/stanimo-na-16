@@ -15,6 +15,10 @@ CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 # Public site, linked from the admin.
 SITE_URL = env("SITE_URL", default="/")
 
+# Address search for the map, see reports/geocoding.py. The user agent must name the application.
+GEOCODER_URL = env("GEOCODER_URL", default="https://nominatim.openstreetmap.org/search")
+GEOCODER_USER_AGENT = env("GEOCODER_USER_AGENT", default="building-report-form/1.0")
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -87,7 +91,10 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     # Throttling keeps IP addresses only in the in-memory cache, never in the database.
-    "DEFAULT_THROTTLE_RATES": {"reports": env("REPORTS_THROTTLE", default="10/hour")},
+    "DEFAULT_THROTTLE_RATES": {
+        "reports": env("REPORTS_THROTTLE", default="10/hour"),
+        "address-search": env("ADDRESS_SEARCH_THROTTLE", default="60/hour"),
+    },
     # Number of reverse proxies in front of the app; needed to throttle per visitor.
     "NUM_PROXIES": env.int("NUM_PROXIES", default=0),
 }

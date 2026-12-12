@@ -4,9 +4,10 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from .geocoding import find_address
 from .models import BuildingType, Issue
 from .municipalities import MUNICIPALITIES
-from .serializers import MAX_PHOTO_MB, MAX_PHOTOS, ReportSerializer
+from .serializers import MAX_PHOTO_MB, MAX_PHOTOS, AddressSearchSerializer, ReportSerializer
 
 
 def as_options(choices):
@@ -21,11 +22,24 @@ class ReportOptionsView(APIView):
             {
                 "building_types": as_options(BuildingType.choices),
                 "issues": as_options(Issue.choices),
-                "municipalities": MUNICIPALITIES,
+                "municipalities": list(MUNICIPALITIES),
+                "municipality_centers": MUNICIPALITIES,
                 "max_photos": MAX_PHOTOS,
                 "max_photo_mb": MAX_PHOTO_MB,
             }
         )
+
+
+class AddressSearchView(APIView):
+    """Finds an address for the map. It is a POST so that addresses do not end up in web server logs."""
+
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "address-search"
+
+    def post(self, request):
+        serializer = AddressSearchSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return Response({"area": find_address(**serializer.validated_data)})
 
 
 class ReportCreateView(CreateAPIView):

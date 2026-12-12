@@ -68,7 +68,7 @@ class ReportAdmin(admin.ModelAdmin):
     inlines = [ReportPhotoInline]
     fieldsets = [
         ("Obrada", {"fields": ["reference", "created_at", "status", "internal_note"]}),
-        ("Objekat", {"fields": ["building_type", "building_name", "municipality", "address"]}),
+        ("Objekat", {"fields": ["building_type", "building_name", "municipality", "address", "map_link"]}),
         (
             "Problem",
             {"fields": ["issue_list", "location_in_building", "description", "noticed_on", "previous_reports"]},
@@ -82,6 +82,7 @@ class ReportAdmin(admin.ModelAdmin):
         "building_name",
         "municipality",
         "address",
+        "map_link",
         "issue_list",
         "location_in_building",
         "description",
@@ -95,6 +96,16 @@ class ReportAdmin(admin.ModelAdmin):
     @admin.display(description="fotografije", ordering="photo_count")
     def photo_count(self, report):
         return report.photo_count
+
+    @admin.display(description="mesto na mapi", empty_value="Nije označeno")
+    def map_link(self, report):
+        if report.latitude is None:
+            return None
+        return format_html(
+            '<a href="https://www.openstreetmap.org/?mlat={0}&amp;mlon={1}#map=18/{0}/{1}" target="_blank">{0}, {1}</a>',
+            report.latitude,
+            report.longitude,
+        )
 
     @admin.display(description="šta je primećeno")
     def issue_list(self, report):

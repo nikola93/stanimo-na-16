@@ -7,6 +7,8 @@ export interface ReportOptions {
   building_types: Option[]
   issues: Option[]
   municipalities: string[]
+  /** Latitude and longitude, by municipality name. */
+  municipality_centers: Record<string, [number, number]>
   max_photos: number
   max_photo_mb: number
 }
@@ -17,6 +19,9 @@ export interface ReportDraft {
   building_name: string
   municipality: string
   address: string
+  /** Decimal degrees, or empty strings without a pin on the map. */
+  latitude: string
+  longitude: string
   location_in_building: string
   issues: string[]
   description: string
@@ -52,6 +57,28 @@ export async function fetchReportOptions(): Promise<ReportOptions> {
   const response = await fetch(isPreview ? `${import.meta.env.BASE_URL}report-options.json` : '/api/report-options/')
   if (!response.ok) throw new Error(`Unexpected status ${response.status}`)
   return response.json()
+}
+
+/** A place on the map. The points are latitude and longitude, the bounds south-west and north-east corners. */
+export interface MapArea {
+  center: [number, number]
+  bounds: [[number, number], [number, number]]
+}
+
+/**
+ * Returns where the address is, null if it is not found, or undefined in the preview, which cannot search.
+ * Call it for a finished address, not while typing.
+ */
+export async function findAddress(address: string, municipality: string): Promise<MapArea | null | undefined> {
+  if (isPreview) return undefined
+  try {
+    const body = new URLSearchParams({ address, municipality })
+    const response = await fetch('/api/address-search/', { method: 'POST', body })
+    return response.ok ? (await response.json()).area : null
+  } catch {
+    // The search only helps with the map, so the form works without it.
+    return null
+  }
 }
 
 /** Sends the report and returns its reference. */

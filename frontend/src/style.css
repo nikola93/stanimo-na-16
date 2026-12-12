@@ -73,7 +73,8 @@
     @apply outline-2 outline-offset-2;
   }
 
-  .popup :focus-visible {
+  .popup :focus-visible,
+  .map :focus-visible {
     @apply outline-ink outline-2 outline-offset-0;
   }
 
@@ -92,6 +93,10 @@
   /* Lists and calendars that open from a field. */
   .popup {
     @apply border-ink z-10 rounded-md border-2 bg-white shadow-lg;
+  }
+
+  .map {
+    @apply border-ink focus-visible:outline-ink bg-concrete-deep h-80 rounded-md border-2 font-sans focus-visible:outline-3 focus-visible:-outline-offset-1 sm:h-100;
   }
 
   .popup-option {

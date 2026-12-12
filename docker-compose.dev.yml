@@ -43,6 +43,8 @@ services:
     restart: on-failure
     environment:
       API_PROXY_TARGET: "http://backend:8000"
+      # Satellite images, for local use only. A public site needs its own key, see "Satellite images" in README.md.
+      VITE_SATELLITE_TILES: "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
     ports:
       - "127.0.0.1:1616:1616"
     depends_on:

@@ -1,7 +1,9 @@
 import secrets
 import uuid
+from decimal import Decimal
 
 from django.contrib.postgres.fields import ArrayField
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
@@ -69,6 +71,23 @@ class Report(models.Model):
     building_name = models.CharField("naziv objekta", max_length=200)
     municipality = models.CharField("opština ili grad", max_length=60, choices=municipality_choices)
     address = models.CharField("adresa", max_length=300)
+    # Five decimals are about a meter. The limits are a box around Serbia, the same as in LocationMap.vue.
+    latitude = models.DecimalField(
+        "geografska širina",
+        max_digits=7,
+        decimal_places=5,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("41.8")), MaxValueValidator(Decimal("46.2"))],
+    )
+    longitude = models.DecimalField(
+        "geografska dužina",
+        max_digits=7,
+        decimal_places=5,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("18.8")), MaxValueValidator(Decimal("23.1"))],
+    )
 
     issues = ArrayField(models.CharField(max_length=20, choices=Issue), verbose_name="šta je primećeno")
     location_in_building = models.CharField("mesto u objektu", max_length=200, blank=True)

@@ -1,5 +1,8 @@
+import json
 from datetime import timedelta
 from io import BytesIO
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -66,6 +69,28 @@ class ReportApiTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(set(response.json()), {"municipality", "issues", "noticed_on"})
 
+    def test_map_location_is_optional_but_must_be_complete_and_in_serbia(self):
+        cases = {
+            "only one coordinate": {"latitude": "45.26470"},
+            "outside Serbia": {"latitude": "48.20820", "longitude": "16.37380"},
+            "not a number": {"latitude": "NaN", "longitude": "abc"},
+        }
+        for name, location in cases.items():
+            with self.subTest(name):
+                response = self.client.post(self.url, self.data | location)
+                self.assertEqual(response.status_code, 400)
+                self.assertLessEqual(set(response.json()), {"latitude", "longitude"})
+        self.assertFalse(Report.objects.exists())
+
+        response = self.client.post(self.url, self.data | {"latitude": "45.26470", "longitude": "19.82990"})
+        self.assertEqual(response.status_code, 201, response.content)
+        report = Report.objects.get()
+        self.assertEqual((str(report.latitude), str(report.longitude)), ("45.26470", "19.82990"))
+
+        self.client.force_login(get_user_model().objects.create_superuser("admin"))
+        page = self.client.get(reverse("admin:reports_report_change", args=[report.pk]))
+        self.assertContains(page, "mlat=45.26470&amp;mlon=19.82990")
+
     def test_sender_cannot_set_status_or_reference(self):
         self.client.post(self.url, self.data | {"status": "rejected", "reference": "HACKED00"})
 
@@ -125,6 +150,7 @@ class ReportApiTests(TestCase):
         options = self.client.get(reverse("report-options")).json()
 
         self.assertIn("Novi Sad", options["municipalities"])
+        self.assertEqual(options["municipalities"], list(options["municipality_centers"]))
         self.assertIn({"value": "school", "label": "Škola, vrtić ili fakultet"}, options["building_types"])
 
     def test_photos_are_visible_only_to_staff(self):
@@ -184,3 +210,67 @@ class ReportApiTests(TestCase):
             Report.objects.get().delete()
 
         self.assertFalse(image.storage.exists(image.name))
+
+
+def make_place(rank, latitude, longitude):
+    box = [latitude - 0.001, latitude + 0.001, longitude - 0.001, longitude + 0.001]
+    return {"place_rank": rank, "lat": str(latitude), "lon": str(longitude), "boundingbox": [f"{x:.3f}" for x in box]}
+
+
+@patch("reports.geocoding.time.sleep")
+@patch("reports.geocoding.urlopen")
+class AddressSearchTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def search(self, urlopen, places, address="Karađorđeva 5", municipality="Valjevo"):
+        urlopen.return_value.__enter__.return_value = BytesIO(json.dumps(places).encode())
+        response = self.client.post(reverse("address-search"), {"address": address, "municipality": municipality})
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()["area"]
+
+    def test_prefers_the_street_in_town_over_one_in_a_village(self, urlopen, _sleep):
+        village_house, town_street = make_place(30, 44.480, 19.720), make_place(26, 44.272, 19.885)
+
+        area = self.search(urlopen, [village_house, town_street])
+
+        self.assertEqual(area, {"center": [44.272, 19.885], "bounds": [[44.271, 19.884], [44.273, 19.886]]})
+        query = parse_qs(urlsplit(urlopen.call_args.args[0].full_url).query)
+        self.assertEqual(query["q"], ["Karađorđeva 5, Valjevo"])
+        self.assertEqual(query["bounded"], ["1"])
+
+    def test_prefers_a_settlement_over_a_building_in_it(self, urlopen, _sleep):
+        building, town = make_place(30, 45.252, 19.862), make_place(18, 45.246, 19.879)
+
+        area = self.search(urlopen, [building, town], "Petrovaradin", "Novi Sad")
+
+        self.assertEqual(area["center"], [45.246, 19.879])
+
+    def test_same_search_is_sent_only_once(self, urlopen, _sleep):
+        self.assertIsNone(self.search(urlopen, []))
+        self.assertIsNone(self.search(urlopen, []))
+
+        self.assertEqual(urlopen.call_count, 1)
+
+    def test_waits_for_its_turn_and_gives_up(self, urlopen, sleep):
+        cache.set("geocoder-turn", True, timeout=60)
+
+        self.assertIsNone(self.search(urlopen, [make_place(26, 44.272, 19.885)]))
+        self.assertTrue(sleep.called)
+        self.assertFalse(urlopen.called)
+
+    def test_failed_search_is_not_an_error_and_keeps_the_address_out_of_logs(self, urlopen, _sleep):
+        urlopen.side_effect = TimeoutError("Karađorđeva 5")
+
+        with self.assertLogs("reports.geocoding", "WARNING") as logs:
+            response = self.client.post(reverse("address-search"), {"address": "Karađorđeva 5"})
+
+        self.assertEqual(response.json(), {"area": None})
+        self.assertNotIn("Karađorđeva", "".join(logs.output))
+
+    def test_rejects_empty_address_and_unknown_municipality(self, urlopen, _sleep):
+        response = self.client.post(reverse("address-search"), {"address": " ", "municipality": "Atlantida"})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(set(response.json()), {"address", "municipality"})
+        self.assertFalse(urlopen.called)
