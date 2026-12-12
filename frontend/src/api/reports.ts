@@ -45,8 +45,11 @@ function firstMessage(error: unknown): string {
   return ''
 }
 
+/** The preview on GitHub Pages has no backend: it reads the options from a file and cannot send reports. */
+export const isPreview = Boolean(import.meta.env.VITE_PREVIEW)
+
 export async function fetchReportOptions(): Promise<ReportOptions> {
-  const response = await fetch('/api/report-options/')
+  const response = await fetch(isPreview ? `${import.meta.env.BASE_URL}report-options.json` : '/api/report-options/')
   if (!response.ok) throw new Error(`Unexpected status ${response.status}`)
   return response.json()
 }

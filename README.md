@@ -34,6 +34,10 @@ docker compose -f docker-compose.dev.yml exec backend python manage.py test
 
 `npm run build` in `frontend/` type-checks the frontend and builds it to `frontend/dist/`.
 
+## Preview on GitHub Pages
+
+Every push to `main` publishes the frontend to https://nikola93.github.io/stanimo-na-16/ (`.github/workflows/pages.yml`). GitHub Pages has no backend, so this preview says on the report page that reports are not sent or stored. It also asks search engines not to index it.
+
 ## Changing the content
 
 - Landing page text and images: `frontend/src/content/landing.ts`. Images go to `frontend/public/images/`; an empty `src` shows a placeholder.

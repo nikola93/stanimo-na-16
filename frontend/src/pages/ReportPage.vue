@@ -2,6 +2,7 @@
 import { nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import {
   fetchReportOptions,
+  isPreview,
   submitReport,
   TooManyReportsError,
   ValidationError,
@@ -83,6 +84,11 @@ async function submit() {
   if (Object.keys(found).length) return showErrors(found)
 
   errors.value = {}
+  if (isPreview) {
+    formError.value = copy.preview.notSent
+    return
+  }
+
   submitting.value = true
   try {
     reference.value = await submitReport(draft.value)
@@ -132,6 +138,11 @@ async function submit() {
     </header>
 
     <section class="mx-auto max-w-3xl px-5 pt-12 pb-24 sm:px-8 sm:pt-16">
+      <div v-if="isPreview" class="border-minium mb-12 border-2 p-5 text-lg leading-relaxed">
+        <p class="font-bold">{{ copy.preview.title }}</p>
+        <p>{{ copy.preview.text }}</p>
+      </div>
+
       <p v-if="optionsFailed" role="alert" class="text-minium text-lg font-bold">{{ copy.errors.optionsFailed }}</p>
       <p v-else-if="!options" class="text-lg">{{ copy.loading }}</p>
 

@@ -5,7 +5,7 @@ import LandingPage from './pages/LandingPage.vue'
 const siteTitle = document.title
 
 export const router = createRouter({
-  history: createWebHistory(),
+  history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/', component: LandingPage },
     { path: '/prijava', component: () => import('./pages/ReportPage.vue'), meta: { title: reportPage.title } },

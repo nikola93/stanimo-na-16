@@ -8,6 +8,13 @@ export const reportPage = {
   disclaimer: 'Ovo nije zvanična prijava državnoj inspekciji.',
   optional: 'nije obavezno',
 
+  // Shown only on the GitHub Pages preview.
+  preview: {
+    title: 'Ovo je probna verzija sajta.',
+    text: 'Obrazac možete da isprobate, ali se prijave još ne šalju i ne čuvaju.',
+    notSent: 'Prijava nije poslata, jer je ovo probna verzija sajta.',
+  },
+
   building: {
     legend: 'Koji je objekat u pitanju?',
     type: 'Vrsta objekta',
