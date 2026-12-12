@@ -61,7 +61,7 @@ The site gets its own system user, `stanimo`, so other sites on the server canno
    cp deploy/nginx.conf /etc/nginx/sites-available/stanimo-na-16
    ```
 
-   Fill in the two `.env` files, get a certificate with `certbot certonly --nginx -d bezbednagradnja.org -d www.bezbednagradnja.org`, and link the nginx site in `sites-enabled`.
+   Fill in the two `.env` files, get a certificate with `certbot certonly --nginx --deploy-hook "systemctl reload nginx" -d bezbednagradnja.org -d www.bezbednagradnja.org`, and link the nginx site in `sites-enabled`.
 
 3. For the first and every later deployment:
 
