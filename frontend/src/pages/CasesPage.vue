@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { fetchCases, type CaseArticle } from '../api/cases'
+import CaseCover from '../components/CaseCover.vue'
 import ImageSlot from '../components/ImageSlot.vue'
 import { casesPage as copy } from '../content/casesPage'
 
@@ -32,6 +33,7 @@ onMounted(async () => {
       <!-- The link in the title covers the whole card. -->
       <li v-for="article in cases" :key="article.slug" class="group border-ink relative border-t-2 pt-5">
         <ImageSlot v-if="article.image" class="mb-5" :image="{ src: article.image.src, alt: article.image.alt }" />
+        <CaseCover v-else class="mb-5" />
         <p class="text-ink-soft">{{ article.place }}</p>
         <h2 class="mt-2 text-3xl sm:text-4xl">
           <RouterLink :to="`/slucajevi/${article.slug}`" class="after:absolute after:inset-0">{{ article.title }}</RouterLink>

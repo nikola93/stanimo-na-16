@@ -10,6 +10,8 @@
   /* Red lead: the rust-protection primer used on steel structures. */
   --color-minium: #b5371c;
   --color-minium-light: #f0806a;
+  /* For red lines on ink, as in favicon.svg. */
+  --color-minium-bright: #d2472a;
 }
 
 @layer base {

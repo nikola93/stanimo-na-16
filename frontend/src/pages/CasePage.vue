@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { fetchCases, type CaseArticle } from '../api/cases'
+import CaseCover from '../components/CaseCover.vue'
 import ImageSlot from '../components/ImageSlot.vue'
 import RichText from '../components/RichText.vue'
 import { casesPage as copy } from '../content/casesPage'
@@ -57,6 +58,7 @@ watch(
 
     <div class="mx-auto max-w-3xl space-y-14 px-5 pt-12 pb-24 sm:px-8 sm:pt-16">
       <ImageSlot v-if="article.image" :image="article.image" />
+      <CaseCover v-else />
 
       <section v-if="article.events.length">
         <h2>{{ copy.timeline }}</h2>
