@@ -1,5 +1,6 @@
 // All landing page copy lives here, so text and images can change without touching components.
 // The copy is a first draft and is meant to be replaced.
+// Text rendered with RichText supports **bold**.
 
 export interface PageImage {
   /** Path under /public, e.g. "/images/stanica.jpg". Leave empty to show a placeholder. */
@@ -13,17 +14,18 @@ export interface TextItem {
 }
 
 export const site = {
-  name: 'Stanimo na 16',
+  name: 'Stanimo na 16!',
   nav: [
     { label: 'Objekti', href: '#objekti' },
     { label: 'Zahtevi', href: '#zahtevi' },
+    { label: 'Odgovornost', href: '#odgovornost' },
     { label: 'Prijava', href: '#prijava' },
   ],
 }
 
 export const hero = {
   title: 'Stanimo na 16.',
-  lead: 'U padu nadstrešnice na Železničkoj stanici u Novom Sadu život je izgubilo 16 ljudi. Taj broj ne sme da raste.',
+  lead: 'U padu nadstrešnice na Železničkoj stanici u Novom Sadu život je izgubilo 16 ljudi. Taj broj ne sme da raste!',
   primaryAction: { label: 'Pročitajte zahteve', href: '#zahtevi' },
   secondaryAction: { label: 'Prijavite opasan objekat', href: '#prijava' },
   victims: 16,
@@ -59,6 +61,31 @@ export const demands = {
     { title: 'Zatvorite ono što nije bezbedno.', text: 'Objekat koji ugrožava ljude ne sme da radi dok se ne popravi.' },
     { title: 'Odredite rok i odgovornu osobu.', text: 'Svaki utvrđen nedostatak mora da ima datum popravke i ime onoga ko za nju odgovara.' },
   ] satisfies TextItem[],
+}
+
+export const capacity = {
+  title: 'Nema dovoljno inspektora? Povećajte njihov broj.',
+  paragraphs: [
+    'Ako država nema dovoljno kapaciteta da inspekcije obave svoj posao, zahtevamo da se ti kapaciteti **po hitnom postupku** višestruko povećaju.',
+    'Zahtevamo da se odmah raspišu javni konkursi za inspektore, sa jasnim uslovima i rokovima. Izbor kandidata, stručni ispiti i obuka moraju da se organizuju bez odlaganja, a da se pritom ne snize kriterijumi struke.',
+    'Inspekcije moraju da stignu u svaki deo zemlje, obiđu potencijalno nebezbedne objekte, zvanično utvrde koji su nebezbedni i zatvore ih pre nego što neko strada.',
+    'Manjak inspektora nije opravdanje za objekat koji niko nije pregledao.',
+  ],
+  // Time-sensitive: remove or reword once a new government is elected.
+  appeal: {
+    title: 'Ne čekajte novu vladu.',
+    text: 'Apelujemo na Vladu u tehničkom mandatu da odmah preduzme sve što je u njenoj nadležnosti. Bezbednost građana ne može da čeka izbor nove vlade.',
+  },
+}
+
+export const accountability = {
+  title: 'Odgovornost',
+  lead: 'Ko potpiše da je objekat bezbedan, odgovara za taj potpis.',
+  paragraphs: [
+    'Ako inspekcija nebezbedan objekat proglasi ispravnim, odgovorna je za posledice takvog nalaza.',
+    'Ako se u objektu koji je dobio saglasnost ubrzo dogodi nesreća, mora da se utvrdi ko ga je pregledao, šta je zatekao i na osnovu čega je saglasnost data.',
+    'Zato svaki nalaz mora da bude javan, obrazložen i potpisan imenom i prezimenom.',
+  ],
 }
 
 export const report = {
