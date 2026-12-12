@@ -10,7 +10,7 @@ export const reportPage = {
   guide: {
     title: 'Kome se šta prijavljuje',
     href: '/kome-se-prijavljuje',
-    label: 'Saznajte kome se i kako podnosi zvanična prijava',
+    label: 'Saznajte kome pišemo na osnovu vaše prijave i kako možete da pišete i sami',
   },
   optional: 'nije obavezno',
 

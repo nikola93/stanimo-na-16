@@ -5,8 +5,8 @@ import RichText from '../components/RichText.vue'
 import { guidePage as copy } from '../content/guidePage'
 import { reportPage } from '../content/reportPage'
 
-const { competence, petition, process, deadlines, silence, anonymity, crime, sources } = copy
-const contents = [competence, petition, process, deadlines, silence, anonymity, crime]
+const { options, competence, process, deadlines, silence, petition, anonymity, crime, sources } = copy
+const contents = [process, competence, deadlines, silence, petition, anonymity, crime]
 
 const copyStatus = ref('')
 
@@ -26,12 +26,23 @@ async function copyLetter() {
       <div class="mx-auto max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
         <h1 class="text-minium text-5xl leading-none sm:text-7xl">{{ reportPage.guide.title }}</h1>
         <p class="mt-8 max-w-[50ch] text-xl leading-snug">{{ copy.intro }}</p>
-        <p class="border-ink/25 mt-8 border-t pt-6 text-lg leading-relaxed font-bold">{{ copy.danger }}</p>
       </div>
     </header>
 
     <div class="mx-auto max-w-3xl space-y-12 px-5 pt-12 pb-24 sm:px-8 sm:pt-16">
-      <nav aria-labelledby="contents-title">
+      <section>
+        <h2>{{ options.title }}</h2>
+        <p class="mt-5 text-lg leading-relaxed"><RichText :text="options.text" /></p>
+        <div class="mt-8 grid gap-x-10 gap-y-8 sm:grid-cols-2">
+          <div v-for="option in options.items" :key="option.title" class="border-ink flex flex-col items-start border-t-2 pt-5">
+            <h3 class="text-minium text-2xl">{{ option.title }}</h3>
+            <p class="mt-2 mb-5 text-lg leading-relaxed">{{ option.text }}</p>
+            <RouterLink :to="option.link.href" class="button mt-auto">{{ option.link.label }}</RouterLink>
+          </div>
+        </div>
+      </section>
+
+      <nav aria-labelledby="contents-title" class="pt-8">
         <h2 id="contents-title" class="text-2xl sm:text-3xl">{{ copy.contents }}</h2>
         <ul class="mt-4 gap-x-8 sm:columns-2">
           <li v-for="section in contents" :key="section.id">
@@ -45,6 +56,19 @@ async function copyLetter() {
         </ul>
       </nav>
 
+      <section :id="process.id" class="pt-8">
+        <h2>{{ process.title }}</h2>
+        <ol class="mt-8 space-y-8">
+          <li v-for="(step, index) in process.steps" :key="step.title" class="grid grid-cols-[2.5rem_1fr] sm:grid-cols-[4rem_1fr]">
+            <span aria-hidden="true" class="text-minium text-2xl font-extrabold sm:text-3xl">{{ index + 1 }}</span>
+            <div>
+              <h3 class="text-2xl">{{ step.title }}</h3>
+              <p class="mt-2 text-lg leading-relaxed">{{ step.text }}</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
       <section :id="competence.id" class="pt-8">
         <h2>{{ competence.title }}</h2>
         <p v-for="paragraph in competence.paragraphs" :key="paragraph" class="mt-5 text-lg leading-relaxed">
@@ -54,6 +78,14 @@ async function copyLetter() {
         <p class="mt-6 text-lg leading-relaxed">{{ competence.unsure }}</p>
         <h3 class="mt-12 text-2xl">{{ competence.othersTitle }}</h3>
         <GuideTable :table="competence.others" class="mt-6" />
+      </section>
+
+      <section v-for="section in [deadlines, silence]" :id="section.id" :key="section.id" class="pt-8">
+        <h2>{{ section.title }}</h2>
+        <p v-for="paragraph in section.paragraphs" :key="paragraph" class="mt-5 text-lg leading-relaxed">
+          <RichText :text="paragraph" />
+        </p>
+        <GuideTable :table="section.table" class="mt-8" />
       </section>
 
       <section :id="petition.id" class="pt-8">
@@ -92,20 +124,7 @@ async function copyLetter() {
         </div>
       </section>
 
-      <section :id="process.id" class="pt-8">
-        <h2>{{ process.title }}</h2>
-        <ol class="mt-8 space-y-8">
-          <li v-for="(step, index) in process.steps" :key="step.title" class="grid grid-cols-[2.5rem_1fr] sm:grid-cols-[4rem_1fr]">
-            <span aria-hidden="true" class="text-minium text-2xl font-extrabold sm:text-3xl">{{ index + 1 }}</span>
-            <div>
-              <h3 class="text-2xl">{{ step.title }}</h3>
-              <p class="mt-2 text-lg leading-relaxed">{{ step.text }}</p>
-            </div>
-          </li>
-        </ol>
-      </section>
-
-      <section v-for="section in [deadlines, silence, anonymity, crime]" :id="section.id" :key="section.id" class="pt-8">
+      <section v-for="section in [anonymity, crime]" :id="section.id" :key="section.id" class="pt-8">
         <h2>{{ section.title }}</h2>
         <p v-for="paragraph in section.paragraphs" :key="paragraph" class="mt-5 text-lg leading-relaxed">
           <RichText :text="paragraph" />

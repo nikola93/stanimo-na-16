@@ -19,21 +19,62 @@ const buildingLaw = 'Zakon o planiranju i izgradnji'
 const criminalCode = 'Krivični zakonik'
 
 export const guidePage = {
-  intro: 'Kako zvanična prijava stiže do inspektora, šta on mora da uradi i šta možete vi ako odgovora nema.',
-  danger: 'Ako preti trenutna opasnost, udaljite se, upozorite druge i pozovite vatrogasce na 193.',
+  intro: 'Vaše prijave obrađujemo mi i na osnovu njih pišemo nadležnoj inspekciji. Ako želite, možete da joj pišete i sami.',
   contents: 'Na ovoj stranici',
   newTab: '(otvara se u novom tabu)',
+
+  options: {
+    title: 'Prijavite nama ili pišite sami',
+    text: 'Zvanična prijava inspekciji zove se **predstavka**. Do inspekcije može da stigne na dva načina.',
+    items: [
+      {
+        title: 'Prijavite nama',
+        text: 'Popunite obrazac na sajtu. Mi utvrđujemo ko je nadležan, pišemo predstavku i pratimo rokove. Vi ostajete anonimni.',
+        link: { label: 'Popunite obrazac', href: '/prijava' },
+      },
+      {
+        title: 'Pišite sami',
+        text: 'Prekopirajte naš primer, dopunite ga i pošaljite inspekciji u svoje ime. Odgovor tada stiže vama.',
+        link: { label: 'Pogledajte primer', href: '#predstavka' },
+      },
+    ],
+  },
+
+  process: {
+    id: 'postupak',
+    title: 'Šta se dešava posle prijave',
+    steps: [
+      {
+        title: 'Mi obrađujemo prijavu.',
+        text: 'Pregledamo ono što ste poslali, utvrđujemo ko je nadležan i podnosimo predstavku u svoje ime.',
+      },
+      {
+        title: 'Inspektor procenjuje rizik.',
+        text: 'Nadzor sme da odbije samo ako proceni da je rizik neznatan ili da je reč o zloupotrebi prava. O tome mora da obavesti onoga ko je podneo predstavku.',
+      },
+      {
+        title: 'Inspekcija izlazi na teren.',
+        text: 'Vanredni nadzor se sprovodi i po predstavci, a hitno onda kada treba sprečiti neposrednu opasnost po život ili zdravlje ljudi.',
+      },
+      { title: 'Piše se zapisnik.', text: 'U njega ulazi sve što je inspektor zatekao i utvrdio.' },
+      {
+        title: 'Inspektor nalaže mere.',
+        text: 'Određuje rok za popravku ili zabranjuje korišćenje objekta dok se nedostaci ne otklone. Ako je sve u redu, i to mora da piše u zapisniku.',
+      },
+      { title: 'Inspektor se vraća.', text: 'Kontrolnim nadzorom proverava da li je naloženo zaista i urađeno.' },
+    ],
+  },
 
   competence: {
     id: 'nadleznost',
     title: 'Ko je nadležan',
     paragraphs: [
       'Za bezbednost zgrade koja se koristi nadležna je **građevinska inspekcija**. Ona može da naloži popravku ili da zabrani korišćenje objekta dok se nedostaci ne otklone.',
-      'Kojoj građevinskoj inspekciji pišete zavisi od toga ko izdaje dozvolu za takav objekat.',
+      'Kojoj građevinskoj inspekciji pišemo zavisi od toga ko izdaje dozvolu za takav objekat.',
     ],
     table: {
       caption: 'Nadležna građevinska inspekcija prema vrsti objekta',
-      columns: ['Objekat', 'Kome pišete'],
+      columns: ['Objekat', 'Kome pišemo'],
       rows: [
         {
           title: 'Većina škola, vrtića, domova zdravlja, bolnica i drugih javnih objekata',
@@ -53,11 +94,11 @@ export const guidePage = {
         },
       ],
     } satisfies GuideTable,
-    unsure: 'Ako niste sigurni, pišite svima koji dolaze u obzir i u prijavi navedite kome ste je sve poslali.',
-    othersTitle: 'Kada pišete i drugoj inspekciji',
+    unsure: 'Kada nije jasno ko je nadležan, pišemo svima koji dolaze u obzir i navodimo kome je predstavka sve poslata. Uradite isto i ako pišete sami.',
+    othersTitle: 'Kada pišemo i drugoj inspekciji',
     others: {
       caption: 'Druge inspekcije prema vrsti problema',
-      columns: ['Problem', 'Kome pišete'],
+      columns: ['Problem', 'Kome pišemo'],
       rows: [
         {
           title: 'Instalacije koje mogu da izazovu požar, zakrčeni izlazi, neispravna oprema za gašenje',
@@ -83,12 +124,109 @@ export const guidePage = {
     } satisfies GuideTable,
   },
 
+  deadlines: {
+    id: 'rokovi',
+    title: 'Koji su rokovi',
+    paragraphs: [
+      'Za sam izlazak na teren zakon ne propisuje rok. Zato u svakoj predstavci tražimo obaveštenje o tome šta je urađeno, jer za odgovor rok postoji.',
+      'Isti rokovi važe i kada pišete sami.',
+    ],
+    table: {
+      caption: 'Rokovi u kojima podnosilac predstavke mora da dobije odgovor',
+      columns: ['Obaveza inspekcije', 'U kom roku'],
+      rows: [
+        {
+          title: 'Obaveštenje da nadzor neće biti pokrenut',
+          law: `${inspectionLaw}, čl. 18 st. 6`,
+          cells: ['Što pre, a najkasnije **30 dana** od prijema predstavke'],
+        },
+        {
+          title: 'Odgovor na pitanje šta je urađeno po predstavci',
+          law: `${inspectionLaw}, čl. 18 st. 7`,
+          cells: ['**15 dana** od prijema zahteva'],
+        },
+        {
+          title: 'Obaveštenje o ishodu nadzora, kada se zatraži',
+          law: `${inspectionLaw}, čl. 18 st. 7`,
+          cells: ['**15 dana** od kraja postupka'],
+        },
+        {
+          title: 'Odgovor na pritužbu na rad inspektora',
+          law: `${inspectionLaw}, čl. 52`,
+          cells: ['**15 dana** od podnošenja'],
+        },
+        {
+          title: 'Kopija zapisnika ili rešenja, na zahtev za pristup informacijama',
+          law: 'Zakon o slobodnom pristupu informacijama od javnog značaja, čl. 16',
+          cells: ['**15 dana**, a **48 sati** ako je informacija važna za zaštitu života ili zdravlja ljudi'],
+        },
+      ],
+    } satisfies GuideTable,
+  },
+
+  silence: {
+    id: 'bez-odgovora',
+    title: 'Ako inspekcija ne odgovori',
+    paragraphs: [
+      'Podnosilac predstavke nije stranka u postupku, pa ne može tužbom da natera inspektora da izađe na teren. Zato idemo redom, korak po korak, i za svaki čuvamo pisani trag.',
+      'Iste korake možete da preduzmete i vi, ako ste predstavku poslali sami.',
+    ],
+    table: {
+      caption: 'Koraci kada inspekcija ne odgovori',
+      columns: ['Šta podnosimo', 'Kome', 'Čemu služi'],
+      rows: [
+        {
+          title: '1. Urgencija i zahtev za pristup informacijama',
+          law: 'Zakon o slobodnom pristupu informacijama od javnog značaja, čl. 15, 16 i 22',
+          cells: [
+            'Istoj inspekciji',
+            'Tražimo kopije naloga, zapisnika i rešenja. Ako ih ne dobijemo, žalimo se Povereniku za informacije od javnog značaja.',
+          ],
+        },
+        {
+          title: '2. Pritužba na rad inspektora',
+          law: `${inspectionLaw}, čl. 52 do 54`,
+          cells: [
+            'Rukovodiocu inspekcije i njenoj unutrašnjoj kontroli, ako postoji',
+            'Na pritužbu moraju da odgovore. Kada inspektor ne preduzme mere za koje je ovlašćen, to je teža povreda radne dužnosti.',
+          ],
+        },
+        {
+          title: '3. Zahtev da se preuzme predmet',
+          law: `${buildingLaw}, čl. 172 st. 3 i 5`,
+          cells: [
+            'Republičkoj građevinskoj inspekciji, a u Vojvodini i pokrajinskoj',
+            'Republički inspektor može da preuzme predmet kada ga gradska ili opštinska inspekcija ne reši u roku.',
+          ],
+        },
+        {
+          title: '4. Predstavka zbog kršenja postupka i rokova',
+          law: `${inspectionLaw}, čl. 55`,
+          cells: ['Upravnoj inspekciji', 'Ona proverava da li druge inspekcije poštuju zakon koji uređuje njihov rad.'],
+        },
+        {
+          title: '5. Pritužba zbog nepostupanja',
+          law: 'Zakon o Zaštitniku građana, čl. 28 i 29',
+          cells: [
+            'Zaštitniku građana, a u Vojvodini i Pokrajinskom zaštitniku građana',
+            'Besplatna je i ima rok od tri godine. Po pravilu se podnosi tek posle obraćanja samom organu.',
+          ],
+        },
+        {
+          title: '6. Prijava javnom tužilaštvu',
+          law: `${inspectionLaw}, čl. 6 st. 4`,
+          cells: ['Osnovnom ili višem javnom tužilaštvu', 'Javni tužilac može da zahteva vanredni inspekcijski nadzor.'],
+        },
+      ],
+    } satisfies GuideTable,
+  },
+
   petition: {
     id: 'predstavka',
-    title: 'Kako se piše prijava',
+    title: 'Ako želite da pišete sami',
     paragraphs: [
-      'Zvanična prijava inspekciji zove se **predstavka**. Može da je podnese svako, a zakon ne propisuje obrazac.',
-      'Prijava na našem sajtu ne zamenjuje predstavku. Zakonski rokovi počinju da teku tek kada predstavka stigne inspekciji.',
+      'Predstavku može da podnese svako, a zakon ne propisuje obrazac.',
+      'Ne morate da birate. Možete da pišete inspekciji i da objekat prijavite i nama. U našem obrascu tada navedite kome ste već pisali.',
     ],
     waysTitle: 'Kako da je predate',
     ways: [
@@ -138,136 +276,21 @@ Prilozi: [spisak fotografija sa datumima]
     copyFailed: 'Tekst nije kopiran. Označite ga i kopirajte ručno.',
   },
 
-  process: {
-    id: 'postupak',
-    title: 'Kada sve ide kako treba',
-    steps: [
-      {
-        title: 'Inspektor procenjuje rizik.',
-        text: 'Nadzor sme da odbije samo ako proceni da je rizik neznatan ili da je reč o zloupotrebi prava. O tome mora da vas obavesti.',
-      },
-      {
-        title: 'Inspekcija izlazi na teren.',
-        text: 'Vanredni nadzor se sprovodi i po predstavci, a hitno onda kada treba sprečiti neposrednu opasnost po život ili zdravlje ljudi.',
-      },
-      { title: 'Piše se zapisnik.', text: 'U njega ulazi sve što je inspektor zatekao i utvrdio.' },
-      {
-        title: 'Inspektor nalaže mere.',
-        text: 'Određuje rok za popravku ili zabranjuje korišćenje objekta dok se nedostaci ne otklone. Ako je sve u redu, i to mora da piše u zapisniku.',
-      },
-      { title: 'Inspektor se vraća.', text: 'Kontrolnim nadzorom proverava da li je naloženo zaista i urađeno.' },
-    ],
-  },
-
-  deadlines: {
-    id: 'rokovi',
-    title: 'Koji su rokovi',
-    paragraphs: [
-      'Za sam izlazak na teren zakon ne propisuje rok. Zato već u predstavci tražite obaveštenje o tome šta je urađeno, jer za odgovor rok postoji.',
-    ],
-    table: {
-      caption: 'Rokovi u kojima inspekcija mora da vam odgovori',
-      columns: ['Šta dobijate', 'U kom roku'],
-      rows: [
-        {
-          title: 'Obaveštenje da nadzor neće biti pokrenut',
-          law: `${inspectionLaw}, čl. 18 st. 6`,
-          cells: ['Što pre, a najkasnije **30 dana** od prijema predstavke'],
-        },
-        {
-          title: 'Odgovor na pitanje šta je urađeno po predstavci',
-          law: `${inspectionLaw}, čl. 18 st. 7`,
-          cells: ['**15 dana** od prijema vašeg zahteva'],
-        },
-        {
-          title: 'Obaveštenje o ishodu nadzora, kada ga zatražite',
-          law: `${inspectionLaw}, čl. 18 st. 7`,
-          cells: ['**15 dana** od kraja postupka'],
-        },
-        {
-          title: 'Odgovor na pritužbu na rad inspektora',
-          law: `${inspectionLaw}, čl. 52`,
-          cells: ['**15 dana** od podnošenja'],
-        },
-        {
-          title: 'Kopija zapisnika ili rešenja, na zahtev za pristup informacijama',
-          law: 'Zakon o slobodnom pristupu informacijama od javnog značaja, čl. 16',
-          cells: ['**15 dana**, a **48 sati** ako je informacija važna za zaštitu života ili zdravlja ljudi'],
-        },
-      ],
-    } satisfies GuideTable,
-  },
-
-  silence: {
-    id: 'bez-odgovora',
-    title: 'Ako inspekcija ne odgovori',
-    paragraphs: [
-      'Podnosilac predstavke nije stranka u postupku, pa ne može tužbom da natera inspektora da izađe na teren. Može da uradi sledeće, redom, i da za svaki korak sačuva pisani trag.',
-    ],
-    table: {
-      caption: 'Koraci kada inspekcija ne odgovori',
-      columns: ['Šta podnosite', 'Kome', 'Čemu služi'],
-      rows: [
-        {
-          title: '1. Urgencija i zahtev za pristup informacijama',
-          law: 'Zakon o slobodnom pristupu informacijama od javnog značaja, čl. 15, 16 i 22',
-          cells: [
-            'Istoj inspekciji',
-            'Tražite kopije naloga, zapisnika i rešenja. Ako ih ne dobijete, žalite se Povereniku za informacije od javnog značaja.',
-          ],
-        },
-        {
-          title: '2. Pritužba na rad inspektora',
-          law: `${inspectionLaw}, čl. 52 do 54`,
-          cells: [
-            'Rukovodiocu inspekcije i njenoj unutrašnjoj kontroli, ako postoji',
-            'Na pritužbu moraju da odgovore. Kada inspektor ne preduzme mere za koje je ovlašćen, to je teža povreda radne dužnosti.',
-          ],
-        },
-        {
-          title: '3. Zahtev da se preuzme predmet',
-          law: `${buildingLaw}, čl. 172 st. 3 i 5`,
-          cells: [
-            'Republičkoj građevinskoj inspekciji, a u Vojvodini i pokrajinskoj',
-            'Republički inspektor može da preuzme predmet kada ga gradska ili opštinska inspekcija ne reši u roku.',
-          ],
-        },
-        {
-          title: '4. Predstavka zbog kršenja postupka i rokova',
-          law: `${inspectionLaw}, čl. 55`,
-          cells: ['Upravnoj inspekciji', 'Ona proverava da li druge inspekcije poštuju zakon koji uređuje njihov rad.'],
-        },
-        {
-          title: '5. Pritužba zbog nepostupanja',
-          law: 'Zakon o Zaštitniku građana, čl. 28 i 29',
-          cells: [
-            'Zaštitniku građana, a u Vojvodini i Pokrajinskom zaštitniku građana',
-            'Besplatna je i ima rok od tri godine. Po pravilu se podnosi tek pošto ste se obratili samom organu.',
-          ],
-        },
-        {
-          title: '6. Prijava javnom tužilaštvu',
-          law: `${inspectionLaw}, čl. 6 st. 4`,
-          cells: ['Osnovnom ili višem javnom tužilaštvu', 'Javni tužilac može da zahteva vanredni inspekcijski nadzor.'],
-        },
-      ],
-    } satisfies GuideTable,
-  },
-
   anonymity: {
     id: 'anonimno',
     title: 'Anonimno ili sa potpisom',
     paragraphs: [
-      'Predstavka može da bude i anonimna. Ipak, inspekcija tada nema kome da odgovori, a ni vi ne možete da tražite odgovor dok se ne predstavite.',
+      'Kada objekat prijavite nama, ostajete anonimni. Predstavku podnosimo mi, pa i odgovor stiže nama.',
+      'Kada pišete sami, birate da li ćete se potpisati. Predstavka može da bude i anonimna, ali inspekcija tada nema kome da odgovori.',
     ],
     table: {
-      caption: 'Razlika između anonimne i potpisane predstavke',
-      columns: ['Mogućnost', 'Anonimna', 'Potpisana'],
+      caption: 'Razlika između prijave preko nas i predstavke koju pošaljete sami',
+      columns: ['Šta se razlikuje', 'Preko nas', 'Sami, anonimno', 'Sami, sa potpisom'],
       rows: [
-        { title: 'Inspekcija može da postupi po njoj', cells: ['Da', 'Da'] },
-        { title: 'Dobijate odgovor šta je urađeno', cells: ['Ne', 'Da'] },
-        { title: 'Možete da podnesete pritužbu na rad inspektora', cells: ['Ne', 'Da'] },
-        { title: 'Možete da se obratite Zaštitniku građana', cells: ['Ne', 'Da'] },
+        { title: 'Inspekcija zna vaše ime', cells: ['Ne', 'Ne', 'Da'] },
+        { title: 'Inspekcija može da postupi', cells: ['Da', 'Da', 'Da'] },
+        { title: 'Ko dobija odgovor inspekcije', cells: ['Mi', 'Niko', 'Vi'] },
+        { title: 'Ko nastavlja ako odgovora nema', cells: ['Mi', 'Niko', 'Vi'] },
       ],
     } satisfies GuideTable,
   },
@@ -276,7 +299,7 @@ Prilozi: [spisak fotografija sa datumima]
     id: 'krivicna-prijava',
     title: 'Kada se podnosi krivična prijava',
     paragraphs: [
-      'Krivičnu prijavu može da podnese svako, javnom tužilaštvu ili policiji, pisano ili usmeno. Ne morate da znate ko je odgovoran. Opišite šta se dogodilo i priložite dokaze koje imate.',
+      'Kada za to ima osnova, podnosimo i krivičnu prijavu. Može da je podnese i svako od vas, javnom tužilaštvu ili policiji, pisano ili usmeno. Ne morate da znate ko je odgovoran. Opišite šta se dogodilo i priložite dokaze koje imate.',
       'Da li krivično delo postoji, odlučuju tužilaštvo i sud. Lažna prijava je kažnjiva kada podnosilac **zna** da ono što prijavljuje nije tačno.',
     ],
     table: {
