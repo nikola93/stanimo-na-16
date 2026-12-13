@@ -3,11 +3,13 @@ from django.contrib import admin
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count
 from django.http import FileResponse
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, render
 from django.urls import path, reverse
 from django.utils.html import format_html
 
+from .inspections import inspections_for
 from .models import Issue, Report, ReportPhoto
+from .petition import petition_subject, petition_text
 
 
 admin.site.site_header = "Stanimo na 16"
@@ -126,10 +128,39 @@ class ReportAdmin(admin.ModelAdmin):
             self.admin_site.admin_view(self.photo_view),
             name="reports_photo",
         )
-        return [photo_url, *super().get_urls()]
+        petition_url = path(
+            "<int:pk>/petition/",
+            self.admin_site.admin_view(self.petition_view),
+            name="reports_report_petition",
+        )
+        return [photo_url, petition_url, *super().get_urls()]
 
     def photo_view(self, request, pk):
         if not self.has_view_permission(request):
             raise PermissionDenied
         photo = get_object_or_404(ReportPhoto, pk=pk)
-        return FileResponse(photo.image.open("rb"), content_type="image/jpeg")
+        return FileResponse(
+            photo.image.open("rb"), content_type="image/jpeg", filename=f"{photo.report.reference}-{photo.pk}.jpg"
+        )
+
+    def petition_view(self, request, pk):
+        """A petition for the inspection, to copy and send by hand. Nothing is sent or saved here."""
+        report = get_object_or_404(Report, pk=pk)
+        if not self.has_view_permission(request, report):
+            raise PermissionDenied
+        inspections = inspections_for(report.municipality)
+        chosen = [inspection for inspection in inspections if inspection.key in request.GET.getlist("to")]
+        chosen = chosen or inspections[:1]
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "Predstavka",
+            "opts": self.opts,
+            "report": report,
+            "inspections": inspections,
+            "chosen": chosen,
+            "emails": ",".join(inspection.email for inspection in chosen if inspection.email),
+            "subject": petition_subject(report),
+            "text": petition_text(report, chosen, request.user),
+            "guide_url": f"{settings.SITE_URL.rstrip('/')}/kome-se-prijavljuje#nadleznost",
+        }
+        return render(request, "admin/reports/report/petition.html", context)

@@ -18,6 +18,8 @@ export default defineConfig(({ mode }) => {
     plugins: [vue(), tailwindcss(), env.VITE_PREVIEW ? noIndex : undefined],
     server: {
       port: 1616,
+      // The contacts of the inspections are shared with the backend, see src/content/inspections.ts.
+      fs: { allow: ['.', '../backend/reports'] },
       proxy: { '/api': env.API_PROXY_TARGET || 'http://localhost:8016' },
     },
   }

@@ -51,6 +51,8 @@ services:
       - backend
     volumes:
       - ./frontend:/app
+      # The contacts of the inspections are shared with the backend, see frontend/src/content/inspections.ts.
+      - ./backend/reports:/backend/reports:ro
       # Keep the container's own node_modules (Linux builds of native packages).
       # After changing package.json, recreate it by adding -V to the command above.
       - /app/node_modules

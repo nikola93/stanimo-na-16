@@ -7,12 +7,15 @@ from urllib.parse import parse_qs, urlsplit
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from PIL import ExifTags, Image
 
+from .inspections import CONTACTS, EMAIL_NOTES, NO_EMAIL, inspections_for
 from .models import Report, ReportPhoto
+from .municipalities import MUNICIPALITIES
+from .petition import describe_building
 from .serializers import MAX_PHOTOS
 
 
@@ -211,6 +214,76 @@ class ReportApiTests(TestCase):
         self.assertEqual(report.internal_note, "Poslato opštini.")
         self.assertEqual(report.description, self.data["description"])
 
+    def test_petition_is_made_from_the_report(self):
+        self.client.post(
+            self.url,
+            self.data
+            | {
+                "noticed_on": "2026-12-01",
+                "location_in_building": "Prvi sprat",
+                "previous_reports": "Pisao sam direktoru.",
+                "photos": [make_photo()],
+            },
+        )
+        report = Report.objects.get()
+        url = reverse("admin:reports_report_petition", args=[report.pk])
+        self.assertEqual(self.client.get(url).status_code, 302)
+
+        self.client.force_login(get_user_model().objects.create_superuser("admin"))
+        self.assertContains(self.client.get(reverse("admin:reports_report_change", args=[report.pk])), url)
+        page = self.client.get(url)
+
+        text = page.context["text"]
+        self.assertTrue(text.startswith("Građevinska inspekcija, Novi Sad\n\nPredmet:"))
+        for expected in (
+            "Osnovna škola, Glavna 1, Novi Sad",
+            report.reference,
+            "1.12.2026. primećeno je sledeće",
+            "- Pukotine u zidovima",
+            "Mesto u objektu: Prvi sprat",
+            self.data["description"],
+            "Prilozi: fotografije (1)",
+            "[ime i prezime ili naziv podnosioca]",
+        ):
+            with self.subTest(expected):
+                self.assertIn(expected, text)
+        # Earlier reports can reveal the sender, so only the staff see them.
+        self.assertNotIn("direktoru", text)
+        self.assertContains(page, "Pisao sam direktoru.")
+        self.assertContains(page, CONTACTS["municipal"]["Novi Sad"]["email"])
+
+    def test_petition_to_more_inspections_signed_by_the_user(self):
+        self.client.post(self.url, self.data)
+        self.client.force_login(
+            get_user_model().objects.create_superuser("admin", "ana@example.com", first_name="Ana", last_name="Anić")
+        )
+
+        page = self.client.get(
+            reverse("admin:reports_report_petition", args=[Report.objects.get().pk]), {"to": ["municipal", "republic"]}
+        )
+
+        text = page.context["text"]
+        self.assertTrue(
+            text.startswith("Građevinska inspekcija, Novi Sad\nRepublička građevinska inspekcija\n\nPredmet:")
+        )
+        self.assertIn("na ana@example.com.", text)
+        self.assertTrue(text.endswith("Ana Anić"))
+        self.assertIn("U prijavi je navedeno sledeće", text)
+        self.assertNotIn("Prilozi", text)
+        self.assertEqual(
+            page.context["emails"],
+            f"{CONTACTS['municipal']['Novi Sad']['email']},{CONTACTS['republic']['email']}",
+        )
+
+    def test_petition_without_an_email_address(self):
+        self.client.post(self.url, self.data | {"municipality": "Čačak"})
+        self.client.force_login(get_user_model().objects.create_superuser("admin"))
+
+        page = self.client.get(reverse("admin:reports_report_petition", args=[Report.objects.get().pk]))
+
+        self.assertContains(page, NO_EMAIL)
+        self.assertNotContains(page, "mailto:")
+
     def test_deleting_a_report_deletes_its_photo_files(self):
         self.client.post(self.url, self.data | {"photos": [make_photo()]})
         image = ReportPhoto.objects.get().image
@@ -220,6 +293,33 @@ class ReportApiTests(TestCase):
             Report.objects.get().delete()
 
         self.assertFalse(image.storage.exists(image.name))
+
+
+class InspectionTests(SimpleTestCase):
+    def test_every_municipality_has_an_inspection(self):
+        for municipality in MUNICIPALITIES:
+            with self.subTest(municipality):
+                local = inspections_for(municipality)[0]
+                self.assertTrue(local.page.startswith("http"))
+                self.assertTrue(local.note)
+        self.assertEqual(inspections_for("Beograd: Zemun")[0].name, "Građevinska inspekcija, Beograd")
+
+    def test_every_address_says_whose_it_is(self):
+        for name, contact in CONTACTS["municipal"].items():
+            with self.subTest(name):
+                self.assertEqual("email" in contact, contact.get("kind") in EMAIL_NOTES)
+
+    def test_building_is_described_without_repeated_places(self):
+        cases = {
+            ("Novi Sad", "Glavna 1"): "Škola, Glavna 1, Novi Sad",
+            ("Novi Sad", "Glavna 1, novi sad"): "Škola, Glavna 1, novi sad",
+            ("Beograd: Zemun", "Glavna 1"): "Škola, Glavna 1, Zemun, Beograd",
+            ("Ada", "Gradačka 1"): "Škola, Gradačka 1, Ada",
+        }
+        for (municipality, address), expected in cases.items():
+            with self.subTest(municipality=municipality, address=address):
+                report = Report(building_name="Škola", municipality=municipality, address=address)
+                self.assertEqual(describe_building(report), expected)
 
 
 def make_place(rank, latitude, longitude):

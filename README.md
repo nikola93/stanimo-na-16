@@ -116,6 +116,8 @@ restic restore --tag photos latest --target /
 - Landing page text and images: `frontend/src/content/landing.ts`. Images go to `frontend/public/images/`; an empty `src` shows a placeholder.
 - Report form text: `frontend/src/content/reportPage.ts`.
 - Cases (articles about specific buildings): in the admin, under "Slučajevi". Every claim needs a source in the list. The text around them is in `frontend/src/content/casesPage.ts`.
+- Contacts of the building inspections: `backend/reports/inspections.json`. The site and the admin both use them, so deploy both after a change.
+- Petition made from a report in the admin: `backend/reports/petition.py`. It follows the example in `frontend/src/content/guidePage.ts`.
 - Building types and issues offered in the form: `backend/reports/models.py` (run `makemigrations` after a change).
 - Colors, the font and shared form styles: `frontend/src/style.css`.
 

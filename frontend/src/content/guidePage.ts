@@ -1,5 +1,6 @@
 // Copy for the guide to official reports at /kome-se-prijavljuje.
 // Every legal claim was checked against the laws listed in `sources` on 12 December 2026.
+import { province, republic } from './inspections.ts'
 
 /** `law` is the article a row is based on. The cells follow `columns`, without the first one. */
 export interface GuideRow {
@@ -294,18 +295,8 @@ Prilozi: [spisak fotografija sa datumima]
       {
         title: 'Građevinska inspekcija',
         items: [
-          {
-            title: 'Republička',
-            email: 'inspekcija@mgsi.gov.rs',
-            note: 'Ministarstvo građane upućuje na zvanični onlajn obrazac.',
-            page: 'https://www.mgsi.gov.rs/cir/kontakt/sektor-za-inspekcijski-nadzor',
-          },
-          {
-            title: 'Pokrajinska',
-            email: 'psegs@vojvodina.gov.rs',
-            note: 'Opšta adresa sekretarijata u kom je inspekcija.',
-            page: 'https://www.psegs.vojvodina.gov.rs/kontakt/',
-          },
+          { title: 'Republička', ...republic },
+          { title: 'Pokrajinska', ...province },
           {
             title: 'Beograd',
             email: 'inspekcija@beograd.gov.rs',

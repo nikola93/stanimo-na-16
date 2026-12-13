@@ -1,0 +1,107 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrastyle %}{{ block.super }}
+<link rel="stylesheet" href="{% static "admin/css/forms.css" %}">
+<style>
+  .petition { max-width: 820px; }
+  .petition h2 { margin-top: 32px; }
+  .petition .inspection { margin: 12px 0; }
+  .petition .inspection label { font-weight: bold; }
+  .petition .inspection div { margin-left: 24px; overflow-wrap: anywhere; }
+  .petition .copy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0; }
+  .petition .copy output { overflow-wrap: anywhere; }
+  .petition textarea { box-sizing: border-box; width: 100%; min-height: 60vh; line-height: 1.5; }
+  .petition .photos { display: flex; flex-wrap: wrap; gap: 12px; padding: 0; }
+  .petition .photos li { list-style: none; }
+  .petition .photos img { display: block; max-height: 140px; }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<ol class="breadcrumbs">
+<li><a href="{% url 'admin:index' %}">Početna</a></li>
+<li><a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a></li>
+<li><a href="{% url 'admin:reports_report_changelist' %}">Prijave</a></li>
+<li><a href="{% url 'admin:reports_report_change' report.pk %}">{{ report }}</a></li>
+<li aria-current="page">Predstavka</li>
+</ol>
+{% endblock %}
+
+{% block content %}
+<div id="content-main" class="petition">
+  <p>Ova stranica ništa ne šalje i ne čuva. Tekst pregledate, kopirate i šaljete sami.</p>
+
+  <h2>1. Kome se šalje</h2>
+  <form method="get">
+    {% for inspection in inspections %}
+    <div class="inspection">
+      <label><input type="checkbox" name="to" value="{{ inspection.key }}"{% if inspection in chosen %} checked{% endif %}> {{ inspection.name }}</label>
+      <div>
+        {% if inspection.email %}{{ inspection.email }}<br>{% endif %}
+        {% if inspection.phone %}Telefon: {{ inspection.phone }}<br>{% endif %}
+        {{ inspection.note }} <a href="{{ inspection.page }}" target="_blank" rel="noopener noreferrer">Proverite na zvaničnoj stranici</a>
+      </div>
+    </div>
+    {% endfor %}
+    <p>
+      Republička inspekcija je nadležna za železničke stanice, državne puteve, velike bolnice i slične objekte, a u Vojvodini je to pokrajinska.
+      Za zakrčene izlaze i opasne instalacije piše se i inspekciji zaštite od požara.
+      <a href="{{ guide_url }}" target="_blank" rel="noopener noreferrer">Ko je nadležan</a>
+    </p>
+    <p><input type="submit" value="Promeni primaoce"></p>
+    <p class="help">Tekst ispod se tada pravi ponovo, pa primaoce izaberite pre nego što ga menjate.</p>
+  </form>
+
+  <h2>2. Tekst</h2>
+  <ul>
+    <li>Dopunite delove u uglastim zagradama.</li>
+    <li>Proverite da opis ne otkriva ko je poslao prijavu.</li>
+    {% if report.previous_reports %}
+    <li>Ranije prijave nisu u tekstu, jer mogu da otkriju ko je poslao ovu: „{{ report.previous_reports }}“</li>
+    {% endif %}
+  </ul>
+  <p><label for="petition-text">Predstavka</label></p>
+  <textarea id="petition-text" rows="32">{{ text }}</textarea>
+  <div class="copy"><button type="button" class="button" data-copy="petition-text">Kopiraj tekst</button> <span role="status"></span></div>
+
+  {% if report.photos.all %}
+  <h2>3. Fotografije</h2>
+  <p>Preuzmite ih i priložite uz imejl. Proverite da se na njima ne vide ljudi.</p>
+  <ul class="photos">
+    {% for photo in report.photos.all %}
+    <li>
+      <a href="{% url 'admin:reports_photo' photo.pk %}" download>
+        <img src="{% url 'admin:reports_photo' photo.pk %}" alt="">Preuzmi fotografiju {{ forloop.counter }}
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  <h2>{% if report.photos.all %}4{% else %}3{% endif %}. Slanje</h2>
+  {% if emails %}
+  <div class="copy"><strong>Imejl:</strong> <output id="petition-emails">{{ emails }}</output> <button type="button" class="button" data-copy="petition-emails">Kopiraj</button> <span role="status"></span></div>
+  <div class="copy"><strong>Naslov:</strong> <output id="petition-subject">{{ subject }}</output> <button type="button" class="button" data-copy="petition-subject">Kopiraj</button> <span role="status"></span></div>
+  <p><a href="mailto:{{ emails|urlencode:"@," }}?subject={{ subject|urlencode:"" }}">Otvori novi imejl sa ovom adresom i naslovom</a>, pa u njega nalepite tekst.</p>
+  {% endif %}
+  {% for inspection in chosen %}{% if not inspection.email %}<p><strong>{{ inspection.name }}:</strong> {{ inspection.note }}</p>{% endif %}{% endfor %}
+  <p>Kada pošaljete, <a href="{% url 'admin:reports_report_change' report.pk %}">vratite se na prijavu</a>, promenite status u „Prosleđena inspekciji“ i u belešku upišite kome je i kada poslato.</p>
+</div>
+
+<script>
+  document.querySelectorAll('[data-copy]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const source = document.getElementById(button.dataset.copy)
+      const status = button.parentElement.querySelector('[role="status"]')
+      const text = source.value ?? source.textContent
+      try {
+        await navigator.clipboard.writeText(text)
+        status.textContent = /\[[^\]]+\]/.test(text) ? 'Kopirano. U tekstu ima još nepopunjenih uglastih zagrada.' : 'Kopirano.'
+      } catch {
+        status.textContent = 'Nije kopirano. Označite tekst i kopirajte ga ručno.'
+      }
+    })
+  })
+</script>
+{% endblock %}
