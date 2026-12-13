@@ -97,16 +97,17 @@ def petition_text(reports, reply_to, user):
         findings=describe_reports(reports),
         reply_to=reply_to or "[adresa ili imejl za odgovor]",
         today=format_date(timezone.localdate()),
-        sender=user.get_full_name() or "[ime i prezime ili naziv podnosioca]",
+        sender=(user and user.get_full_name()) or "[ime i prezime ili naziv podnosioca]",
     )
 
 
-def make_petition(reports, user):
+def make_petition(reports, user=None, automatic=False):
     """Saves a draft for the most likely inspection, with all photos. The reports must be for the same inspection."""
     petition = Petition.objects.create(
         municipality=reports[0].municipality,
         inspections=[inspections_for(reports[0].municipality)[0].key],
         reply_to=parseaddr(settings.PETITION_SENDER)[1],
+        automatic=automatic,
     )
     petition.reports.set(reports)
     petition.photos.set(ReportPhoto.objects.filter(report__in=reports))

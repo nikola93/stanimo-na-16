@@ -552,6 +552,140 @@ class ReportApiTests(TestCase):
         self.assertFalse(image.storage.exists(image.name))
 
 
+@override_settings(
+    ASSISTANT_KEY="secret-key",
+    STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    },
+)
+class AssistantApiTests(TestCase):
+    def setUp(self):
+        self.headers = {"Authorization": "Bearer secret-key"}
+        self.url = reverse("assistant")
+
+    def make_report(self, **changes):
+        fields = {
+            "building_type": "school",
+            "building_name": "Osnovna škola Primer",
+            "municipality": "Novi Sad",
+            "address": "Glavna 1",
+            "issues": ["cracks"],
+            "description": "Pukotina iznad vrata.",
+        }
+        return Report.objects.create(**fields | changes)
+
+    def create(self, *reports):
+        data = {"reports": [report.reference for report in reports]}
+        return self.client.post(
+            reverse("assistant-petitions"), data, headers=self.headers, content_type="application/json"
+        )
+
+    def change(self, pk, **data):
+        url = reverse("assistant-petition", args=[pk])
+        return self.client.patch(url, data, headers=self.headers, content_type="application/json")
+
+    def test_needs_the_key(self):
+        report = self.make_report()
+        urls = [self.url, reverse("assistant-petitions"), reverse("assistant-petition", args=[1])]
+        for key in ("secret-key", ""):
+            for header in ("", "Bearer ", "Bearer wrong", "Bearer š"):
+                with self.subTest(key=key, header=header), override_settings(ASSISTANT_KEY=key):
+                    headers = {"Authorization": header}
+                    self.assertEqual(self.client.get(urls[0], headers=headers).status_code, 403)
+                    data = {"reports": [report.reference]}
+                    self.assertEqual(self.client.post(urls[1], data, headers=headers).status_code, 403)
+                    self.assertEqual(self.client.patch(urls[2], headers=headers).status_code, 403)
+        self.assertFalse(Petition.objects.exists())
+
+    def test_cannot_send_or_delete(self):
+        report = self.make_report()
+        pk = self.create(report).json()["id"]
+        for url in (self.url, reverse("assistant-petitions"), reverse("assistant-petition", args=[pk])):
+            self.assertEqual(self.client.delete(url, headers=self.headers).status_code, 405)
+
+        self.change(
+            pk, sent_at="2026-12-13T10:00:00Z", sent_to=["a@example.com"], reply_to="a@example.com", text="Tekst"
+        )
+
+        petition = Petition.objects.get()
+        self.assertEqual((petition.text, petition.sent_at, petition.sent_to), ("Tekst", None, []))
+        self.assertNotEqual(petition.reply_to, "a@example.com")
+        self.assertEqual(mail.outbox, [])
+        report.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.NEW)
+
+    def test_overview_leaves_out_what_is_private_or_finished(self):
+        case = Case.objects.create(title="Škola", slug="skola", place="Novi Sad", summary="Pukotina.")
+        report = self.make_report(previous_reports="Pisao sam direktoru.", internal_note="Beleška", case=case)
+        similar = self.make_report(address="Druga 2")
+        self.make_report(status=Report.Status.REJECTED)
+
+        response = self.client.get(self.url, headers=self.headers)
+
+        self.assertNotContains(response, "Pisao sam direktoru.")
+        self.assertNotContains(response, "Beleška")
+        [first, second] = response.json()["reports"]
+        self.assertEqual((first["reference"], second["reference"]), (report.reference, similar.reference))
+        self.assertIn(similar.reference, first["similar"])
+        self.assertEqual((first["case"], second["case"]), (case.pk, None))
+        self.assertEqual([listed["title"] for listed in response.json()["cases"]], ["Škola"])
+
+    def test_makes_one_draft_for_a_report(self):
+        reports = [self.make_report(), self.make_report(description="Otpada malter.")]
+        elsewhere = self.make_report(municipality="Beograd: Zemun")
+        self.assertEqual(self.create(reports[0], elsewhere).status_code, 400)
+        self.assertEqual(self.create().status_code, 400)
+
+        response = self.create(*reports)
+
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertIn("Otpada malter.", response.json()["text"])
+        self.assertIn("municipal", response.json()["possible_inspections"])
+        self.assertEqual(self.create(reports[0]).status_code, 400)
+        self.assertEqual(set(Petition.objects.get().reports.all()), set(reports))
+
+    def test_changes_only_its_drafts_until_a_person_saves_them(self):
+        report = self.make_report()
+        petition = Petition.objects.get(pk=self.create(report).json()["id"])
+        self.assertEqual(self.change(petition.pk, inspections=["unknown"]).status_code, 400)
+        response = self.change(petition.pk, subject="Nov\nnaslov", text="Nov tekst", inspections=["republic"])
+        self.assertEqual(response.status_code, 200, response.content)
+        petition.refresh_from_db()
+        self.assertEqual(
+            (petition.subject, petition.text, petition.inspections), ("Nov naslov", "Nov tekst", ["republic"])
+        )
+
+        self.client.force_login(get_user_model().objects.create_superuser("admin"))
+        page_url = reverse("admin:reports_petition_change", args=[petition.pk])
+        self.assertContains(self.client.get(page_url), "Automatski nacrt")
+        form = {"reports": [report.pk], "inspections": ["municipal"], "subject": "Moj naslov", "text": "Moj tekst"}
+        self.assertNotContains(self.client.post(page_url, form | {"_save": ""}, follow=True), "Automatski nacrt")
+
+        self.assertEqual(self.change(petition.pk, text="Opet drugi").status_code, 409)
+        petition.refresh_from_db()
+        self.assertEqual(petition.text, "Moj tekst")
+        [data] = self.client.get(self.url, headers=self.headers).json()["petitions"]
+        self.assertFalse(data["can_be_changed"])
+        self.assertNotIn("text", data)
+
+    def test_sent_petition_is_shown_with_its_text(self):
+        report = self.make_report(status=Report.Status.FORWARDED)
+        petition = Petition.objects.create(
+            municipality="Novi Sad", text="Poslat tekst", sent_at=timezone.now(), sent_to=["a@example.com"]
+        )
+        petition.reports.add(report)
+
+        data = self.client.get(self.url, headers=self.headers).json()
+
+        self.assertEqual(data["reports"], [])
+        [sent] = data["petitions"]
+        self.assertEqual(
+            (sent["text"], sent["reports"], sent["sent_to"]), ("Poslat tekst", [report.reference], ["a@example.com"])
+        )
+        self.assertEqual(self.change(petition.pk, text="Drugi tekst").status_code, 409)
+
+
 class SimilarReportTests(SimpleTestCase):
     def test_finds_the_same_building(self):
         school = {"building_name": "OŠ „Đura Jakšić“", "municipality": "Beograd: Barajevo", "address": "Maršala Tita 5"}

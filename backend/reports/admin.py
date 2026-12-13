@@ -395,6 +395,11 @@ class PetitionAdmin(admin.ModelAdmin):
         }
         return super().change_view(request, object_id, form_url, context | (extra_context or {}))
 
+    def save_model(self, request, petition, form, change):
+        # From now on only people change it, not the daily job.
+        petition.automatic = False
+        super().save_model(request, petition, form, change)
+
     def save_related(self, request, form, formsets, change):
         super().save_related(request, form, formsets, change)
         if "_reports" in request.POST:

@@ -19,6 +19,9 @@ SITE_URL = env("SITE_URL", default="/")
 GEOCODER_URL = env("GEOCODER_URL", default="https://nominatim.openstreetmap.org/search")
 GEOCODER_USER_AGENT = env("GEOCODER_USER_AGENT", default="building-report-form/1.0")
 
+# For the daily job that prepares petitions, see reports/assistant.py. Without it, that API refuses everything.
+ASSISTANT_KEY = env("ASSISTANT_KEY", default="")
+
 # Petitions are sent from the admin through Resend, see reports/petition.py. The domain of the sender
 # must be verified there. Its address must also receive mail, because the inspections reply to it.
 RESEND_API_KEY = env("RESEND_API_KEY", default="")

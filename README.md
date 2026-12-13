@@ -95,6 +95,12 @@ One petition can hold several reports about the same building: mark them in the 
 
 With `DEBUG` on, petitions are never sent: the emails are saved in `backend/media/emails/`. With a separate key as `RESEND_API_KEY` in `.docker.env`, only the trials ("Pošalji probu sebi") are really sent, to the address for replies. Run `docker compose -f docker-compose.dev.yml up -d backend` after changing that file.
 
+### Daily job
+
+A scheduled AI assistant can read open reports and prepare petitions through `/api/assistant/` (`backend/reports/assistant.py`). It can create drafts and change its own ones until a person saves them. It cannot send or delete anything, because anyone can write a report, and the text in it may try to give the assistant orders. A person checks every draft in the admin and sends it.
+
+Every request needs the header `Authorization: Bearer <key>`. The key is `ASSISTANT_KEY` in `/etc/stanimo-na-16/backend.env`, at least 32 random characters, for example from `openssl rand -hex 32`. Without it, the API refuses everything. To stop the job at once, remove the key and run `systemctl restart stanimo-na-16`.
+
 ### Backups
 
 Every night, [restic](https://restic.net/) sends an encrypted copy of the database and the photos to Google Drive through [rclone](https://rclone.org/drive/), and keeps the last 14 days. Google cannot read the copies, and rclone sees only the files that it made, not the rest of the Drive. Set it up once:

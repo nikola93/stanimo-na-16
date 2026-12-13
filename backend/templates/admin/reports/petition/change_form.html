@@ -36,6 +36,7 @@
   {% csrf_token %}
   {# Enter in a field uses the first button of the form. #}
   <button type="submit" name="_save" class="visually-hidden" tabindex="-1" aria-hidden="true">Sačuvaj nacrt</button>
+  {% if original.automatic %}<p class="notice"><strong>Automatski nacrt.</strong> Pripremio ga je dnevni posao i niko ga još nije pregledao. Proverite prijave, izabranu inspekciju i ceo tekst. Kada ga sačuvate, dnevni posao ga više ne menja.</p>{% endif %}
   {% if errors %}<p class="errornote">Predstavka nije sačuvana ni poslata. Ispravite označena mesta.</p>{% endif %}
 
   <h2>1. Prijave</h2>

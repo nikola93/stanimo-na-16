@@ -159,6 +159,8 @@ class Petition(models.Model):
     photos = models.ManyToManyField(ReportPhoto, verbose_name="fotografije", blank=True)
     reply_to = models.EmailField("adresa za odgovor", blank=True)
     created_at = models.DateTimeField("napravljena", auto_now_add=True)
+    # Made by the daily job, see assistant.py, and not yet saved by a person.
+    automatic = models.BooleanField("automatski nacrt", default=False, editable=False)
 
     sent_at = models.DateTimeField("poslata", null=True, blank=True, editable=False)
     sent_to = ArrayField(models.EmailField(), verbose_name="poslata na", default=list, editable=False)
@@ -181,7 +183,9 @@ class Petition(models.Model):
 
     @property
     def state(self):
-        return f"Poslata {date_format(timezone.localtime(self.sent_at), 'j.n.Y.')}" if self.sent_at else "Nacrt"
+        if self.sent_at:
+            return f"Poslata {date_format(timezone.localtime(self.sent_at), 'j.n.Y.')}"
+        return "Automatski nacrt" if self.automatic else "Nacrt"
 
 
 @receiver(post_delete, sender=ReportPhoto)
