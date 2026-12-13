@@ -200,7 +200,8 @@ class ReportAdmin(admin.ModelAdmin):
         if report.latitude is None:
             return "Nije označeno"
         return format_html(
-            '<a href="https://www.openstreetmap.org/?mlat={0}&amp;mlon={1}#map=18/{0}/{1}" target="_blank">{0}, {1}</a>',
+            '<a href="{}" target="_blank" rel="noopener noreferrer">{}, {} (Google mape)</a>',
+            report.map_url,
             report.latitude,
             report.longitude,
         )

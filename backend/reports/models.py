@@ -116,6 +116,13 @@ class Report(models.Model):
     def __str__(self):
         return f"{self.reference}: {self.building_name}"
 
+    @property
+    def map_url(self):
+        """The place in Google Maps, or nothing if it is not marked."""
+        if self.latitude is None:
+            return ""
+        return f"https://www.google.com/maps/search/?api=1&query={self.latitude},{self.longitude}"
+
     def draft_petition(self):
         return self.petitions.filter(sent_at=None).first()
 

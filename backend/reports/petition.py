@@ -57,7 +57,7 @@ def describe_findings(report):
         parts.append(f"Mesto u objektu: {report.location_in_building}")
     parts.append(f"Opis iz prijave:\n{report.description}")
     if report.latitude is not None:
-        parts.append(f"Mesto na mapi: {report.latitude}, {report.longitude}")
+        parts.append(f"Mesto na mapi: {report.latitude}, {report.longitude}\n{report.map_url}")
     return "\n\n".join(parts)
 
 

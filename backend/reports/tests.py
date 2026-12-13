@@ -98,7 +98,7 @@ class ReportApiTests(TestCase):
 
         self.client.force_login(get_user_model().objects.create_superuser("admin"))
         page = self.client.get(reverse("admin:reports_report_change", args=[report.pk]))
-        self.assertContains(page, "mlat=45.26470&amp;mlon=19.82990")
+        self.assertContains(page, "query=45.26470,19.82990")
 
     def test_sender_cannot_set_status_or_reference(self):
         self.client.post(self.url, self.data | {"status": "rejected", "reference": "HACKED00"})
@@ -404,6 +404,15 @@ class ReportApiTests(TestCase):
 
         self.assertContains(page, "Izostavite neke")
         self.assertEqual(mail.outbox, [])
+
+    def test_marked_place_is_linked_to_a_map(self):
+        petition = self.make_petition(latitude="45.26470", longitude="19.82990")
+        report = petition.reports.get()
+        url = "https://www.google.com/maps/search/?api=1&query=45.26470,19.82990"
+
+        self.assertIn(f"Mesto na mapi: 45.26470, 19.82990\n{url}\n", petition.text)
+        page = self.client.get(reverse("admin:reports_report_change", args=[report.pk]))
+        self.assertContains(page, url.replace("&", "&amp;"))
 
     def test_petition_is_only_for_the_admin(self):
         self.client.post(self.url, self.data)
