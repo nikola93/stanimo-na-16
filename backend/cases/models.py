@@ -6,6 +6,7 @@ from django.db.models.signals import post_delete
 from django.dispatch import receiver
 
 from reports.images import anonymize_photo
+from reports.models import municipality_choices
 
 
 def image_path(instance, filename):
@@ -28,6 +29,8 @@ class Case(models.Model):
         help_text="Poslednji deo adrese, na primer „prokop“. Ne menjajte ga kada se stranica podeli.",
     )
     place = models.CharField("objekat", max_length=150, help_text="Pun naziv objekta i mesto.")
+    # Only for the search in the admin. The public page shows the place.
+    municipality = models.CharField("opština ili grad", max_length=60, choices=municipality_choices)
     summary = models.TextField("sažetak", max_length=300, help_text="Jedna do tri rečenice, vide se i na kartici.")
     is_published = models.BooleanField("objavljen", default=False, help_text="Dok nije označeno, slučaj se ne vidi na sajtu.")
 

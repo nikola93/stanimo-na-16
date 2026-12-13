@@ -24,11 +24,3 @@ for (const filter of panel?.querySelectorAll('details') ?? []) {
 }
 
 if (active.hasChildNodes()) toggle.after(active)
-
-// A municipality picked from the list is searched at once. A typed one waits for Enter or the button.
-const municipality = document.getElementById('municipality-search')
-municipality?.addEventListener('input', (event) => {
-  const isTyped = event.inputType?.startsWith('insertText') || event.inputType?.startsWith('delete')
-  const isListed = [...municipality.list.options].some((option) => option.value === municipality.value)
-  if (!isTyped && isListed) municipality.form.requestSubmit()
-})

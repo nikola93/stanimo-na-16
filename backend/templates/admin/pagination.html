@@ -1,0 +1,15 @@
+{# Django's own template, but the number is "Ukupno: 5", because Serbian needs another word for 1, 2 and 5. #}
+{% load admin_list %}
+{% load i18n %}
+<nav class="paginator" aria-labelledby="pagination">
+  <h2 id="pagination" class="visually-hidden">{% blocktranslate with name=cl.opts.verbose_name_plural %}Pagination {{ name }}{% endblocktranslate %}</h2>
+  {% if pagination_required %}
+  <ul>
+    {% for i in page_range %}
+    <li>{% paginator_number cl i %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  Ukupno: {{ cl.result_count }}
+  {% if show_all_url %}<a href="{{ show_all_url }}" class="showall">{% translate 'Show all' %}</a>{% endif %}
+</nav>

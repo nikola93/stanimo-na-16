@@ -48,6 +48,11 @@
       {{ form.text.errors }}
       <textarea name="text" id="id_text" rows="14" required>{{ form.text.value|default:"" }}</textarea>
     </div>
+    {# Shown by message.js while there is no text. #}
+    <div id="empty-answer" role="status" hidden>
+      <p><strong>Odgovor je prazan.</strong> Napišite ga{% if can_request_draft %} ili neka ga napiše Claude{% endif %}.{% if can_request_answer and not original.petition %} Claude može da ga napiše tek kada za primljenu poruku izaberete predstavku.{% endif %}</p>
+      {% if can_request_draft %}<button type="submit" class="button" form="request_form">Kreiraj odgovor</button>{% endif %}
+    </div>
     {% if debug_sending %}
     <p class="notice"><strong>Lokalna verzija:</strong> ništa se ne šalje, imejlovi se čuvaju u folderu backend/media/emails.</p>
     {% elif not can_send %}
@@ -69,6 +74,12 @@
       </div>
     </dialog>
   </form>
+  {% if can_request_draft %}
+  <form method="post" id="request_form" action="{% url 'admin:reports_message_request_answer' original.answers_id %}">
+    {% csrf_token %}
+    <input type="hidden" name="empty_draft" value="1">
+  </form>
+  {% endif %}
 {% endif %}
 </div>
 {% endwith %}

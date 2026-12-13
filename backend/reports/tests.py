@@ -20,6 +20,7 @@ from PIL import ExifTags, Image
 from cases.models import Case
 
 from .inspections import CONTACTS, EMAIL_NOTES, NO_EMAIL, inspections_for
+from .mail import make_answer
 from .models import Message, Petition, Report, ReportPhoto
 from .municipalities import MUNICIPALITIES
 from .petition import describe_building
@@ -811,7 +812,7 @@ class MailTests(TestCase):
         page = self.client.get(reverse("admin:reports_petition_change", args=[self.petition.pk]))
         self.assertContains(page, "&lt;b&gt;Dopunite&lt;/b&gt;")
         self.assertContains(page, "Nije sa adrese kojoj je predstavka poslata")
-        self.assertContains(self.client.get(reverse("admin:reports_message_changelist")), "neko@drugi.example")
+        self.assertContains(self.client.get(reverse("admin:reports_message_changelist")), "Druga adresa.</strong> Neko")
 
         for _ in range(2):
             response = self.client.post(reverse("admin:reports_message_answer", args=[received.pk]))
@@ -886,6 +887,36 @@ class MailTests(TestCase):
         response = self.client.get(page)
         self.assertContains(response, "Claude nije napravio nacrt na vreme")
         self.assertContains(response, "Kreiraj odgovor")
+
+    @override_settings(ASSISTANT_FIRE_URL="https://example.com/fire", ASSISTANT_FIRE_TOKEN="fire-token")
+    @patch("reports.mail.urlopen")
+    def test_button_on_an_emptied_draft(self, urlopen):
+        self.receive()
+        received = Message.objects.get()
+        answer = make_answer(received, "Stari tekst.", automatic=True)
+        url = reverse("admin:reports_message_request_answer", args=[received.pk])
+        page = reverse("admin:reports_message_change", args=[answer.pk])
+        self.assertContains(self.client.get(page), 'id="request_form"')
+
+        # Without the mark that the text was deleted, the draft stays.
+        self.client.post(url)
+        urlopen.assert_not_called()
+        self.client.post(url, {"empty_draft": "1"})
+
+        urlopen.assert_called_once()
+        answer.refresh_from_db()
+        self.assertEqual((answer.text, answer.automatic), ("", False))
+
+        # An answer that was sent stays, and there is no button for another one.
+        Message.objects.filter(pk=answer.pk).update(text="Poslato.", sent_at=timezone.now())
+        Message.objects.filter(pk=received.pk).update(answer_requested_at=None)
+        second = make_answer(received)
+        page = reverse("admin:reports_message_change", args=[second.pk])
+        self.assertNotContains(self.client.get(page), 'id="request_form"')
+        self.client.post(url, {"empty_draft": "1"})
+        urlopen.assert_called_once()
+        answer.refresh_from_db()
+        self.assertEqual(answer.text, "Poslato.")
 
     @override_settings(ASSISTANT_FIRE_URL="https://example.com/fire", ASSISTANT_FIRE_TOKEN="fire-token")
     @patch("reports.mail.urlopen", side_effect=URLError("no network"))
@@ -970,6 +1001,100 @@ class MailTests(TestCase):
         self.assertEqual(mail.outbox, [])
 
 
+class CasePetitionsTests(TestCase):
+    def test_list_of_cases_links_to_their_petitions(self):
+        self.client.force_login(get_user_model().objects.create_superuser("admin"))
+        case, empty = (Case.objects.create(title=title, slug=title) for title in ("prokop", "prazan"))
+        reports = [
+            Report.objects.create(
+                building_type="school",
+                building_name="Škola",
+                municipality="Bor",
+                address="Glavna 1",
+                issues=["cracks"],
+                case=of_case,
+            )
+            for of_case in (case, case, None)
+        ]
+        petitions = []
+        for petition_reports in (reports[:2], reports[1:], reports[2:]):
+            petition = Petition.objects.create(municipality="Bor", building="Škola", text="Tekst")
+            petition.reports.set(petition_reports)
+            petitions.append(petition)
+
+        url = reverse("admin:reports_petition_changelist")
+        response = self.client.get(reverse("admin:cases_case_changelist"))
+        self.assertContains(response, f'<a href="{url}?case={case.pk}">2</a>', html=True)
+        self.assertNotContains(response, f"?case={empty.pk}")
+
+        for value, expected in {case.pk: petitions[:2], empty.pk: [], "none": petitions[2:], "x": []}.items():
+            with self.subTest(value=value):
+                response = self.client.get(url, {"case": value})
+                self.assertCountEqual(response.context["cl"].result_list, expected)
+
+
+class ConversationListTests(TestCase):
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_superuser("admin"))
+        self.url = reverse("admin:reports_message_changelist")
+        self.petition = Petition.objects.create(municipality="Novi Sad", building="Škola", text="Tekst")
+        self.first = self.message(text="Prva.", petition=self.petition)
+        self.answer = self.message(incoming=False, text="Druga.", answers=self.first, petition=self.petition)
+        Message.objects.filter(pk=self.answer.pk).update(sent_at=timezone.now())
+        self.last = self.message(text="Treća.", petition=self.petition)
+        self.unlinked = [self.message(text="Reklama."), self.message(text="Potvrda.")]
+
+    def message(self, incoming=True, **fields):
+        return Message.objects.create(incoming=incoming, address="a@example.com", **fields)
+
+    def rows(self, **params):
+        response = self.client.get(self.url, params)
+        self.assertEqual(response.status_code, 200)
+        return list(response.context["cl"].result_list)
+
+    def test_has_one_row_for_each_conversation(self):
+        self.assertEqual(self.rows(), [*reversed(self.unlinked), self.last])
+        row = self.rows()[-1]
+        self.assertEqual((row.message_count, row.draft_id), (3, None))
+        url = reverse("admin:reports_petition_change", args=[self.petition.pk])
+        response = self.client.get(self.url)
+        self.assertContains(response, f'<a href="{url}">Predstavka {self.petition.pk}</a>', html=True)
+        self.assertContains(response, "Nije izabrana", count=2)
+
+    def test_another_petition_is_another_conversation(self):
+        # The numbers of a petition and of an email can be the same.
+        other = Petition.objects.create(pk=self.unlinked[0].pk, municipality="Bor", building="Bolnica", text="Tekst")
+        self.message(text="Za bolnicu.", petition=other)
+        self.assertEqual(len(self.rows()), 4)
+        self.assertEqual(len(self.rows(municipality="bor")), 1)
+
+    def test_shows_the_draft(self):
+        draft = make_answer(self.first, "Nacrt.", automatic=True)
+        [row] = self.rows(state="draft")
+        self.assertEqual((row, row.message_count, row.draft_id), (self.last, 3, draft.pk))
+        self.assertContains(self.client.get(self.url), "Automatski nacrt")
+        self.assertEqual(self.rows(state="received"), self.unlinked[::-1])
+        self.assertEqual(self.rows(state="unlinked"), self.unlinked[::-1])
+        self.assertEqual(self.rows(state="sent"), [])
+
+    def test_search_finds_any_message(self):
+        self.assertEqual(self.rows(q="Prva"), [self.last])
+        self.assertEqual(self.rows(q="Reklama"), [self.unlinked[0]])
+        self.assertEqual(self.rows(q="nema"), [])
+
+    def test_deletes_whole_conversations_that_were_shown(self):
+        data = {"action": "delete_selected", "_selected_action": [self.last.pk]}
+        response = self.client.post(self.url, data)
+        for text in ("Prva", "Druga"):
+            self.assertEqual(Message.objects.filter(text=f"{text}.").count(), 1)
+        shown = [message.pk for message in response.context["queryset"]]
+        self.assertCountEqual(shown, [self.first.pk, self.answer.pk, self.last.pk])
+
+        # An email that has come in the meantime stays.
+        self.client.post(self.url, {**data, "_selected_action": [self.first.pk, self.last.pk], "post": "yes"})
+        self.assertCountEqual(Message.objects.all(), [self.answer, *self.unlinked])
+
+
 class MunicipalitySearchTests(TestCase):
     def setUp(self):
         self.client.force_login(get_user_model().objects.create_superuser("admin"))
@@ -1001,6 +1126,16 @@ class MunicipalitySearchTests(TestCase):
             with self.subTest(written=written):
                 found = {report.municipality for report in self.found(municipality=written)}
                 self.assertEqual(found, expected)
+
+    def test_offers_all_municipalities_and_shows_an_empty_table(self):
+        for model in ("report", "petition", "message"):
+            with self.subTest(model=model):
+                url = reverse(f"admin:reports_{model}_changelist")
+                response = self.client.get(url, {"municipality": "Čačak"})
+                for name in MUNICIPALITIES:
+                    self.assertContains(response, f'data-value="{name}"')
+                self.assertContains(response, 'id="result_list"')
+                self.assertContains(response, "Nema ničega za ovu pretragu.")
 
     def test_works_with_the_text_and_filters(self):
         Report.objects.filter(municipality="Novi Sad").update(building_name="Bolnica", status="reviewing")

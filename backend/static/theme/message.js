@@ -9,6 +9,15 @@ const form = document.getElementById('answer_form')
 
 if (form) {
   const dialog = document.getElementById('confirm')
+  const text = document.getElementById('id_text')
+
+  // An empty answer cannot be sent or saved. The page says so, and offers to ask the assistant for one.
+  const showEmpty = () => {
+    const isEmpty = !text.value.trim()
+    document.getElementById('empty-answer').hidden = !isEmpty
+    form.querySelectorAll(':scope > .submit-row > button').forEach((button) => (button.hidden = isEmpty))
+  }
+  text.addEventListener('input', showEmpty)
 
   document.getElementById('send')?.addEventListener('click', () => {
     if (form.reportValidity()) dialog.showModal()
@@ -20,5 +29,8 @@ if (form) {
     setTimeout(() => form.querySelectorAll('button').forEach((button) => (button.disabled = true)))
   })
   // Back from the next page, the browser shows the form as it was left.
-  addEventListener('pageshow', () => form.querySelectorAll('button').forEach((button) => (button.disabled = false)))
+  addEventListener('pageshow', () => {
+    form.querySelectorAll('button').forEach((button) => (button.disabled = false))
+    showEmpty()
+  })
 }

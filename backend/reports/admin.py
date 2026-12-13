@@ -5,6 +5,7 @@ from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.admin.actions import delete_selected
+from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.admin.utils import unquote
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -14,10 +15,23 @@ from django.shortcuts import get_object_or_404, redirect
 from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
+from django.utils.text import Truncator
+
+from cases.models import Case
 
 from .inspections import inspection_place, inspections_for
-from .mail import can_request_answer, conversation, make_answer, request_answer, send_answer
-from .models import Issue, Message, MessageAttachment, Petition, Report, ReportPhoto
+from .mail import (
+    MESSAGE_TIME,
+    can_request_answer,
+    conversation,
+    conversations,
+    make_answer,
+    request_answer,
+    same_conversations,
+    send_answer,
+)
+from .models import Issue, Message, MessageAttachment, Petition, Report, ReportPhoto, municipality_choices
+from .municipalities import MUNICIPALITIES
 from .petition import can_send, chosen_inspections, make_petition, send_petition, send_trial, write_petition
 from .similar import similar_reports, simplify
 
@@ -66,15 +80,14 @@ class MunicipalityFilter(admin.SimpleListFilter):
     field = "municipality"
 
     def lookups(self, request, model_admin):
-        # Only municipalities that have something in the list.
-        places = model_admin.model.objects.exclude(**{f"{self.field}__isnull": True})
-        return [(name, name) for name in places.order_by(self.field).values_list(self.field, flat=True).distinct()]
+        # All of them, the same as on the public site. A municipality without anything gives an empty list.
+        return municipality_choices()
 
     def queryset(self, request, queryset):
         written = simplify(self.value() or "")
         if not written:
             return queryset
-        names = {name: simplify(name) for name, _ in self.lookup_choices}
+        names = {name: simplify(name) for name in MUNICIPALITIES}
         # "Bor" is not also "Sombor", and "Novi" is every place that has a word with that beginning.
         found = [name for name, simple in names.items() if simple == written] or [
             name for name, simple in names.items() if f" {written}" in f" {simple}"
@@ -105,6 +118,27 @@ class PetitionFilter(admin.SimpleListFilter):
         return queryset
 
 
+class PetitionCaseFilter(admin.SimpleListFilter):
+    """A petition belongs to the cases of its reports. The list of cases links here."""
+
+    title = "slučaj"
+    parameter_name = "case"
+
+    def lookups(self, request, model_admin):
+        cases = Case.objects.filter(reports__petitions__isnull=False).distinct().order_by("title")
+        return [*((str(case.pk), case.title) for case in cases), ("none", "Bez slučaja")]
+
+    def queryset(self, request, queryset):
+        # Not a join, because a petition can have many reports from the same case.
+        reports = Report.objects.filter(petitions=OuterRef("pk"))
+        value = self.value()
+        if not value:
+            return queryset
+        if value == "none":
+            return queryset.filter(~Exists(reports.filter(case__isnull=False)))
+        return queryset.filter(Exists(reports.filter(case=value))) if value.isdecimal() else queryset.none()
+
+
 class SentFilter(admin.SimpleListFilter):
     title = "stanje"
     parameter_name = "sent"
@@ -117,27 +151,29 @@ class SentFilter(admin.SimpleListFilter):
 
 
 class MessageFilter(admin.SimpleListFilter):
+    """For the rows of conversations() in mail.py."""
+
     title = "stanje"
     parameter_name = "state"
 
     def lookups(self, request, model_admin):
         return [
-            ("received", "Primljena"),
-            ("unlinked", "Primljena, bez predstavke"),
-            ("draft", "Nacrt"),
-            ("sent", "Poslata"),
+            ("received", "Primljena poruka"),
+            ("unlinked", "Bez predstavke"),
+            ("draft", "Nacrt odgovora"),
+            ("sent", "Poslat odgovor"),
         ]
 
     def queryset(self, request, queryset):
         match self.value():
             case "received":
-                return queryset.filter(incoming=True)
+                return queryset.filter(incoming=True, draft_id=None)
             case "unlinked":
-                return queryset.filter(incoming=True, petition=None)
+                return queryset.filter(petition=None)
             case "draft":
-                return queryset.filter(incoming=False, sent_at=None)
+                return queryset.filter(draft_id__isnull=False)
             case "sent":
-                return queryset.filter(sent_at__isnull=False)
+                return queryset.filter(sent_at__isnull=False, draft_id=None)
         return queryset
 
 
@@ -418,7 +454,7 @@ class PetitionAdmin(admin.ModelAdmin):
 
     form = PetitionForm
     list_display = ["building", "state", "inspection_names", "report_links", "case_links", "created_at"]
-    list_filter = [MunicipalityFilter, SentFilter]
+    list_filter = [MunicipalityFilter, PetitionCaseFilter, SentFilter]
     show_facets = admin.ShowFacets.ALWAYS
     search_fields = ["building", "reports__reference", "subject", "text", "sent_to"]
 
@@ -543,28 +579,81 @@ class AnswerForm(forms.ModelForm):
 
 @admin.register(Message)
 class MessageAdmin(admin.ModelAdmin):
-    """Emails from the inspections, and the answers to them."""
+    """Emails from the inspections, and the answers to them. The list has one row for each conversation."""
 
-    list_display = ["subject_or_none", "state", "address", "petition_link", "created_at"]
+    list_display = [
+        "title",
+        "petition_link",
+        "municipality",
+        "conversation_state",
+        "message_count",
+        "last_message",
+        "last_time",
+    ]
     list_filter = [MessageMunicipalityFilter, MessageFilter]
     list_select_related = ["petition"]
+    ordering = [MESSAGE_TIME.desc()]
     show_facets = admin.ShowFacets.ALWAYS
-    search_fields = ["subject", "address", "name", "text", "petition__building"]
+    search_fields = ["subject", "address", "name", "text", "petition__building", "petition__reports__reference"]
+    actions = ["delete_selected"]
 
-    @admin.display(description="naslov", ordering="subject")
-    def subject_or_none(self, message):
-        return str(message)
+    def get_queryset(self, request):
+        if request.resolver_match.url_name == "reports_message_changelist":
+            return conversations()
+        return super().get_queryset(request)
 
-    @admin.display(description="stanje")
-    def state(self, message):
-        return message.state
+    def get_search_results(self, request, queryset, search_term):
+        if not search_term:
+            return queryset, False
+        # Finds the conversation by any of its messages, not only by the last one.
+        found, _ = super().get_search_results(request, Message.objects.all(), search_term)
+        return queryset.filter(conversation__in=same_conversations(found).values("conversation")), False
 
-    @admin.display(description="predstavka")
+    @admin.action(description="Obriši označene prepiske", permissions=["delete"])
+    def delete_selected(self, request, queryset):
+        selected = same_conversations(queryset)
+        if request.POST.get("post"):
+            # Only what the page for the confirmation has shown, without emails that came after it.
+            selected = selected.filter(pk__in=request.POST.getlist(ACTION_CHECKBOX_NAME))
+        return delete_selected(self, request, selected)
+
+    @admin.display(description="prepiska")
+    def title(self, message):
+        return str(message.petition or message)
+
+    @admin.display(description="predstavka", ordering="petition")
     def petition_link(self, message):
         if not message.petition:
-            return None
+            return "Nije izabrana"
         url = reverse("admin:reports_petition_change", args=[message.petition_id])
-        return format_html('<a href="{}">{}</a>', url, message.petition)
+        return format_html('<a href="{}">Predstavka {}</a>', url, message.petition_id)
+
+    @admin.display(description="opština ili grad", ordering="petition__municipality")
+    def municipality(self, message):
+        return message.petition and message.petition.municipality
+
+    @admin.display(description="stanje")
+    def conversation_state(self, message):
+        if not message.draft_id:
+            return "Primljena poruka" if message.incoming else "Poslat odgovor"
+        url = reverse("admin:reports_message_change", args=[message.draft_id])
+        return format_html('<a href="{}">{}</a>', url, "Automatski nacrt" if message.draft_automatic else "Nacrt")
+
+    @admin.display(description="broj poruka", ordering="message_count")
+    def message_count(self, message):
+        return message.message_count
+
+    @admin.display(description="poslednja poruka")
+    def last_message(self, message):
+        sender = (message.name or message.address or "Nepoznat pošiljalac") if message.incoming else "Mi"
+        # Anyone can write the number of a petition, see conversation.html.
+        is_stranger = message.incoming and message.petition and not message.is_from_recipient
+        warning = mark_safe("<strong>Druga adresa.</strong> ") if is_stranger else ""
+        return format_html("{}{}: {}", warning, sender, Truncator(message.text).words(14))
+
+    @admin.display(description="vreme", ordering=MESSAGE_TIME)
+    def last_time(self, message):
+        return message.sent_at or message.created_at
 
     def get_form(self, request, obj=None, change=False, **kwargs):
         return super().get_form(
@@ -608,6 +697,13 @@ class MessageAdmin(admin.ModelAdmin):
         message = self.get_queryset(request).filter(pk=unquote(object_id)).first()
         if message:
             context["conversation"] = conversation(message.petition, message)
+            # The assistant drafts only the first answer to an email, see AnswerCreateView.
+            context["can_request_draft"] = (
+                can_request_answer()
+                and message.petition
+                and message.answers
+                and not message.answers.drafts.filter(sent_at__isnull=False).exists()
+            )
         return super().change_view(request, object_id, form_url, context | (extra_context or {}))
 
     def save_model(self, request, message, form, change):
@@ -663,7 +759,12 @@ class MessageAdmin(admin.ModelAdmin):
         if not self.has_change_permission(request, message):
             raise PermissionDenied
         here = redirect("admin:reports_message_change", message.pk)
-        if not can_request_answer() or message.has_answer:
+        if not can_request_answer():
+            return here
+        if "empty_draft" in request.POST:
+            # The person has deleted the text on the page of the draft, but has not saved it.
+            message.drafts.filter(sent_at=None).update(text="", automatic=False)
+        if message.has_answer:
             return here
         try:
             request_answer(message)

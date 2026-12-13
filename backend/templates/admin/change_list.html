@@ -3,6 +3,7 @@
 
 {% block extrahead %}{{ block.super }}
 <script src="{% static "theme/filters.js" %}" defer></script>
+<script type="module" src="{% static "theme/municipality.js" %}"></script>
 {% endblock %}
 
 {# The filters open from a button next to the search, so the list has the whole width of the page. #}
@@ -21,4 +22,12 @@
   {% for spec in cl.filter_specs %}{% if spec.parameter_name != "municipality" %}{% admin_list_filter cl spec %}{% endif %}{% endfor %}
 </search>
 {% endif %}
+{% endblock %}
+
+{# An empty list has only the table, without the dates, the actions and the number of results. #}
+{% block date_hierarchy %}{% if cl.result_count %}{{ block.super }}{% endif %}{% endblock %}
+{% block pagination %}{% if cl.result_count %}{{ block.super }}{% endif %}{% endblock %}
+
+{% block result_list %}
+{% if cl.result_count %}{{ block.super }}{% else %}{% result_list cl %}{% endif %}
 {% endblock %}

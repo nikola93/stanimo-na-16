@@ -3,6 +3,7 @@
     "title": "Deseta gimnazija",
     "slug": "deseta-gimnazija",
     "place": "Deseta gimnazija „Mihajlo Pupin“, Novi Beograd",
+    "municipality": "Beograd: Novi Beograd",
     "summary": "Profesorka i roditelj upozoravaju da krov prokišnjava, da je instalacija dotrajala i da gromobran ne radi. Protivpožarna inspekcija je, prema otvorenom pismu, naložila mere. Potvrdu da su sprovedene nismo našli.",
     "text": [
       "## Šta kaže profesorka",
@@ -79,6 +80,7 @@
     "title": "Porodilište u Višegradskoj",
     "slug": "gak-visegradska",
     "place": "Klinika za ginekologiju i akušerstvo UKCS, Beograd",
+    "municipality": "Beograd: Savski venac",
     "summary": "Tokom rekonstrukcije prvo je pao deo plafona, a zatim su se pojavile pukotine u zidovima. Pacijentkinje i bebe su premeštene, a zvaničan uzrok još nije poznat.",
     "image": "gak-visegradska.jpg",
     "image_alt": "Višespratna žuto-crvena zgrada klinike iznad zelene padine",
@@ -193,6 +195,7 @@
     "title": "Stanica Prokop",
     "slug": "prokop",
     "place": "Železnička stanica Beograd Centar",
+    "municipality": "Beograd: Savski venac",
     "summary": "Stanica je godinama prokišnjavala, na gredama su nađene prsline, a sada se pojavila i velika pukotina na parkingu. Železnice tvrde da je stanica bezbedna.",
     "image": "prokop.jpg",
     "image_alt": "Hol nove stanične zgrade sa visokim staklenim zidom i betonskim stubovima",

@@ -677,11 +677,80 @@ tfoot td {
   display: contents;
 }
 
-#toolbar form :is(#searchbar, #municipality-search) {
+#toolbar form #searchbar {
   flex: 0 1 18rem;
   width: auto;
   height: auto;
   margin: 0;
+}
+
+/* The same as SearchSelect.vue on the public site. */
+.search-select {
+  position: relative;
+  flex: 0 1 18rem;
+}
+
+#toolbar .search-select #municipality-search {
+  width: 100%;
+  margin: 0;
+  padding-right: 44px;
+}
+
+.search-select button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 44px;
+  border: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%231b1e20' stroke-width='2'%3E%3Cpath d='m3 6 5 5 5-5'/%3E%3C/svg%3E") center / 16px no-repeat;
+  cursor: pointer;
+}
+
+.search-select ul {
+  position: absolute;
+  z-index: 10;
+  inset: calc(100% + 4px) 0 auto;
+  max-height: 288px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 10%), 0 4px 6px -4px rgb(0 0 0 / 10%);
+}
+
+.search-select li {
+  padding: 8px 12px;
+  border-radius: 4px;
+  color: var(--ink);
+  font-size: 0.9rem;
+  line-height: 1.4;
+  list-style: none;
+}
+
+.search-select [role='option'] {
+  cursor: pointer;
+}
+
+.search-select .is-active {
+  background: var(--concrete);
+}
+
+.search-select [aria-selected='true'] {
+  font-weight: 700;
+}
+
+.search-select [hidden] {
+  display: none;
+}
+
+.search-select li.no-results,
+.no-results {
+  color: var(--ink-soft);
+}
+
+#result_list:has(.no-results) .action-checkbox-column input {
+  display: none;
 }
 
 #changelist-search .quiet {
@@ -748,7 +817,8 @@ tfoot td {
   background: var(--concrete-deep);
 }
 
-#changelist-filter[hidden] {
+#changelist-filter[hidden],
+#answer_form [hidden] {
   display: none;
 }
 

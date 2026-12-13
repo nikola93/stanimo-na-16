@@ -34,6 +34,7 @@ class CaseTests(TestCase):
             title="Stanica",
             slug="stanica",
             place="Beograd",
+            municipality="Beograd: Palilula",
             summary="Pukotina.",
             text="Uvod.\r\n\r\n## Šta se zna\r\nPrvi pasus.\r\n\r\nDrugi pasus.\r\n\r\n## Šta se ne zna\r\n\r\nTreći pasus.",
             demands="Objavite nalaz.\n\n  Odredite rok. \n",
@@ -47,7 +48,10 @@ class CaseTests(TestCase):
         management = {
             f"{prefix}-{name}": 0 for prefix in ("events", "sources") for name in ("TOTAL_FORMS", "INITIAL_FORMS")
         }
-        fields = ("title", "slug", "place", "summary", "image_alt", "image_caption", "image_source", "text", "demands")
+        fields = (
+            *("title", "slug", "place", "municipality", "summary", "text", "demands"),
+            *("image_alt", "image_caption", "image_source"),
+        )
         return {**management, **{name: getattr(self.case, name) for name in fields}, "is_published": "on", **changes}
 
     def save(self, **changes):
@@ -136,6 +140,20 @@ class CaseTests(TestCase):
         case = Case.objects.get(slug="gak-visegradska")
         self.assertTrue(case.image and case.events.exists() and case.sources.exists())
         self.assertTrue(case.is_published)
+        self.assertEqual(case.municipality, "Beograd: Savski venac")
+
+    def test_admin_finds_cases_by_municipality(self):
+        self.login()
+        Case.objects.create(title="Škola", slug="skola", place="Niš", municipality="Niš", summary="Vlaga.")
+        for written, slugs in {"nis": ["skola"], "beograd": ["stanica"], "Čačak": []}.items():
+            with self.subTest(written=written):
+                response = self.client.get(reverse("admin:cases_case_changelist"), {"municipality": written})
+                self.assertEqual([case.slug for case in response.context["cl"].result_list], slugs)
+
+    def test_admin_needs_the_municipality(self):
+        self.login()
+        self.save(municipality="", title="Izmena")
+        self.assertEqual(self.case.title, "Stanica")
 
     def test_admin_pages(self):
         self.login()

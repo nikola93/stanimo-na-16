@@ -17,7 +17,8 @@ from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.mail import EmailMessage
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import BigIntegerField, Case, Count, F, OuterRef, Q, Subquery, When
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework.exceptions import ParseError
 from rest_framework.parsers import BaseParser
@@ -248,6 +249,38 @@ def send_answer(message, user):
     message.sent_at = timezone.now()
     message.sent_by = user
     message.save()
+
+
+MESSAGE_TIME = Coalesce("sent_at", "created_at")
+# One number for all emails about the same petition. Petitions are negative, so that they are never equal to an email.
+# An email without a petition is a conversation of its own, with its answers.
+CONVERSATION = Case(
+    When(petition__isnull=False, then=F("petition_id") * -1),
+    default=Coalesce("answers_id", "pk"),
+    output_field=BigIntegerField(),
+)
+IS_DRAFT = Q(incoming=False, sent_at=None)
+
+
+def same_conversations(messages):
+    """All messages from the conversations of these ones."""
+    found = messages.annotate(found=CONVERSATION).order_by().values("found")
+    return Message.objects.annotate(conversation=CONVERSATION).filter(conversation__in=found)
+
+
+def conversations():
+    """The last message of every conversation, and what the list in the admin says about all of it."""
+    messages = Message.objects.annotate(conversation=CONVERSATION)
+    same = messages.filter(conversation=OuterRef("conversation")).order_by()
+    # A draft is the last one only when there is nothing else.
+    last = same.order_by(Case(When(IS_DRAFT, then=1), default=0), MESSAGE_TIME.desc(), "-pk")
+    drafts = same.filter(IS_DRAFT).order_by("-created_at")
+    count = same.exclude(IS_DRAFT).values("conversation").annotate(count=Count("pk")).values("count")
+    return messages.filter(pk=Subquery(last.values("pk")[:1])).annotate(
+        draft_id=Subquery(drafts.values("pk")[:1]),
+        draft_automatic=Subquery(drafts.values("automatic")[:1]),
+        message_count=Coalesce(Subquery(count), 0),
+    )
 
 
 def conversation(petition=None, message=None):

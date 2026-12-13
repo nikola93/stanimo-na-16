@@ -4,7 +4,10 @@ from django.contrib.admin.widgets import AdminTextInputWidget
 from django.core.files.uploadedfile import UploadedFile
 from django.db import models
 from django.forms import ModelForm, Textarea
+from django.urls import reverse
+from django.utils.html import format_html
 
+from reports.admin import MunicipalityFilter
 from reports.images import validate_photo
 
 from .models import Case, CaseEvent, CaseSource
@@ -38,18 +41,29 @@ class CaseSourceInline(admin.TabularInline):
 @admin.register(Case)
 class CaseAdmin(admin.ModelAdmin):
     form = CaseForm
-    list_display = ["title", "place", "is_published", "updated_at"]
-    list_filter = ["is_published"]
+    list_display = ["title", "place", "municipality", "petition_count", "is_published", "updated_at"]
+    list_filter = [MunicipalityFilter, "is_published"]
     show_facets = admin.ShowFacets.ALWAYS
     search_fields = ["title", "place", "summary", "text"]
     prepopulated_fields = {"slug": ["title"]}
     inlines = [CaseEventInline, CaseSourceInline]
     save_on_top = True
     fieldsets = [
-        (None, {"fields": ["is_published", "title", "slug", "place", "summary"]}),
+        (None, {"fields": ["is_published", "title", "slug", "place", "municipality", "summary"]}),
         ("Fotografija", {"fields": ["image", "image_alt", "image_caption", "image_source"]}),
         ("Članak", {"fields": ["text", "demands"]}),
     ]
+
+    def get_queryset(self, request):
+        # Petitions are connected to a case through their reports.
+        return super().get_queryset(request).annotate(petition_count=models.Count("reports__petitions", distinct=True))
+
+    @admin.display(description="predstavke", ordering="petition_count")
+    def petition_count(self, case):
+        if not case.petition_count:
+            return 0
+        url = reverse("admin:reports_petition_changelist", query={"case": case.pk})
+        return format_html('<a href="{}">{}</a>', url, case.petition_count)
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         rows = {"summary": 3, "text": 18, "demands": 6}.get(db_field.name)

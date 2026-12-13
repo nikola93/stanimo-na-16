@@ -7,8 +7,18 @@
 <div>
 {% for spec in cl.filter_specs %}
 {% if spec.parameter_name == "municipality" %}
-<input type="text" name="municipality" value="{{ spec.value|default:"" }}" id="municipality-search" list="municipalities" autocomplete="off" placeholder="Opština ili grad" aria-label="Opština ili grad">
-<datalist id="municipalities">{% for value, label in spec.lookup_choices %}<option value="{{ label }}">{% endfor %}</datalist>
+{# The same as SearchSelect.vue on the public site. The list opens with municipality.js, and without it this is only a text field. #}
+<div class="search-select">
+  <input type="text" name="municipality" value="{{ spec.value|default:"" }}" id="municipality-search" autocomplete="off" placeholder="Opština ili grad" aria-label="Opština ili grad" role="combobox" aria-expanded="false" aria-controls="municipalities" aria-autocomplete="list">
+  <button type="button" tabindex="-1" aria-label="Prikažite sve opštine i gradove"></button>
+  <ul id="municipalities" role="listbox" aria-label="Opštine i gradovi" hidden>
+    <li role="option" id="municipality-all" data-value="" aria-selected="{% if spec.value %}false{% else %}true{% endif %}">Sve opštine</li>
+    {% for value, label in spec.lookup_choices %}
+    <li role="option" id="municipality-{{ forloop.counter }}" data-value="{{ value }}" aria-selected="{% if value == spec.value %}true{% else %}false{% endif %}">{{ label }}</li>
+    {% endfor %}
+    <li role="presentation" class="no-results" hidden>Nema opštine ili grada sa tim nazivom.</li>
+  </ul>
+</div>
 {% endif %}
 {% endfor %}
 <input type="text" name="{{ search_var }}" value="{{ cl.query }}" id="searchbar" placeholder="Tekst" aria-label="Tekst">
