@@ -1,6 +1,17 @@
 {% extends "admin/change_form_object_tools.html" %}
 
 {% block object-tools-items %}
-<li><a href="{% url 'admin:reports_report_petition' original.pk %}">Napravi predstavku</a></li>
+{% with draft=original.draft_petition %}
+{% if draft %}
+<li><a href="{% url 'admin:reports_petition_change' draft.pk %}">Otvori nacrt predstavke</a></li>
+{% else %}
+<li>
+  <form method="post" action="{% url 'admin:reports_report_petition' original.pk %}">
+    {% csrf_token %}
+    <button type="submit" class="button">{% if original.petitions.all %}Napravi novu predstavku{% else %}Napravi predstavku{% endif %}</button>
+  </form>
+</li>
+{% endif %}
+{% endwith %}
 {{ block.super }}
 {% endblock %}

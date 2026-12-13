@@ -19,6 +19,32 @@ SITE_URL = env("SITE_URL", default="/")
 GEOCODER_URL = env("GEOCODER_URL", default="https://nominatim.openstreetmap.org/search")
 GEOCODER_USER_AGENT = env("GEOCODER_USER_AGENT", default="building-report-form/1.0")
 
+# Petitions are sent from the admin through Resend, see reports/petition.py. The domain of the sender
+# must be verified there. Its address must also receive mail, because the inspections reply to it.
+RESEND_API_KEY = env("RESEND_API_KEY", default="")
+PETITION_SENDER = env("PETITION_SENDER", default="Stanimo na 16 <predstavke@bezbednagradnja.org>")
+RESEND_MAILER = {
+    "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+    "OPTIONS": {
+        "host": "smtp.resend.com",
+        "port": 587,
+        "use_tls": True,
+        "username": "resend",
+        "password": RESEND_API_KEY,
+        "timeout": 20,
+    },
+}
+FILE_MAILER = {
+    "BACKEND": "django.core.mail.backends.filebased.EmailBackend",
+    "OPTIONS": {"file_path": BASE_DIR / "media" / "emails"},
+}
+MAILERS = {
+    # A development copy must never write to an inspection, so it only saves the petitions, even when it has a key.
+    "default": FILE_MAILER if DEBUG else RESEND_MAILER,
+    # Trials go only to the address for replies, so a development copy with a key sends them for real.
+    "trial": FILE_MAILER if DEBUG and not RESEND_API_KEY else RESEND_MAILER,
+}
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -81,6 +107,7 @@ TIME_ZONE = "Europe/Belgrade"
 USE_TZ = True
 
 STATIC_URL = "static/"
+STATICFILES_DIRS = [BASE_DIR / "static"]
 # Where collectstatic puts the admin's CSS and JavaScript for the web server.
 STATIC_ROOT = env("STATIC_ROOT", default=None)
 

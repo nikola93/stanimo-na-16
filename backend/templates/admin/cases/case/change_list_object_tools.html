@@ -1,0 +1,4 @@
+{# Django's own button says "Dodaj objekat klase slučaj". #}
+{% if has_add_permission %}
+<li><a href="{% url 'admin:cases_case_add' %}" class="addlink">Dodaj slučaj</a></li>
+{% endif %}

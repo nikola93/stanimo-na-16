@@ -2,11 +2,14 @@ import secrets
 import uuid
 from decimal import Decimal
 
+from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
+from django.utils import timezone
+from django.utils.formats import date_format
 
 from .municipalities import MUNICIPALITIES
 
@@ -61,6 +64,16 @@ class Report(models.Model):
     reference = models.CharField("broj prijave", max_length=8, unique=True, default=generate_reference, editable=False)
     status = models.CharField("status", max_length=20, choices=Status, default=Status.NEW)
     created_at = models.DateTimeField("primljena", auto_now_add=True)
+    # One building can have many reports and one public article about it.
+    case = models.ForeignKey(
+        "cases.Case",
+        verbose_name="slučaj",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="reports",
+        help_text="Ako o ovom objektu postoji slučaj, izaberite ga. Vidi se samo u administraciji.",
+    )
     internal_note = models.TextField(
         "interna beleška",
         blank=True,
@@ -103,6 +116,9 @@ class Report(models.Model):
     def __str__(self):
         return f"{self.reference}: {self.building_name}"
 
+    def draft_petition(self):
+        return self.petitions.filter(sent_at=None).first()
+
 
 class ReportPhoto(models.Model):
     report = models.ForeignKey(Report, on_delete=models.CASCADE, related_name="photos")
@@ -114,6 +130,51 @@ class ReportPhoto(models.Model):
 
     def __str__(self):
         return f"Fotografija {self.pk}"
+
+    @property
+    def download_name(self):
+        return f"{self.report.reference}-{self.pk}.jpg"
+
+
+class Petition(models.Model):
+    """A petition to the inspections about one building, from one or more reports.
+
+    Once it is sent, it is a record of what was sent, so it also stays when its reports are deleted.
+    """
+
+    reports = models.ManyToManyField(Report, verbose_name="prijave", related_name="petitions")
+    building = models.CharField("objekat", max_length=200)
+    municipality = models.CharField("opština ili grad", max_length=60)
+    # Keys from inspections_for().
+    inspections = ArrayField(models.CharField(max_length=20), verbose_name="kome se šalje", blank=True, default=list)
+    subject = models.CharField("naslov", max_length=700)
+    text = models.TextField("tekst")
+    photos = models.ManyToManyField(ReportPhoto, verbose_name="fotografije", blank=True)
+    reply_to = models.EmailField("adresa za odgovor", blank=True)
+    created_at = models.DateTimeField("napravljena", auto_now_add=True)
+
+    sent_at = models.DateTimeField("poslata", null=True, blank=True, editable=False)
+    sent_to = ArrayField(models.EmailField(), verbose_name="poslata na", default=list, editable=False)
+    sent_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="poslao nalog",
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        editable=False,
+    )
+
+    class Meta:
+        verbose_name = "predstavka"
+        verbose_name_plural = "predstavke"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.building
+
+    @property
+    def state(self):
+        return f"Poslata {date_format(timezone.localtime(self.sent_at), 'j.n.Y.')}" if self.sent_at else "Nacrt"
 
 
 @receiver(post_delete, sender=ReportPhoto)

@@ -1,0 +1,10 @@
+{# Django's own template, only with a label that is correct in Serbian. #}
+{% if show %}
+<nav class="toplinks" aria-labelledby="date-hierarchy-label">
+  <span id="date-hierarchy-label">Datum prijema:</span>
+  {% if back %}<a href="{{ back.link }}" class="date-back">&lsaquo; {{ back.title }}</a>{% endif %}
+  {% for choice in choices %}
+  {% if choice.link %}<a href="{{ choice.link }}">{{ choice.title }}</a>{% else %}<span>{{ choice.title }}</span>{% endif %}
+  {% endfor %}
+</nav>
+{% endif %}

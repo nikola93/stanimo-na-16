@@ -40,6 +40,7 @@ class CaseAdmin(admin.ModelAdmin):
     form = CaseForm
     list_display = ["title", "place", "is_published", "updated_at"]
     list_filter = ["is_published"]
+    show_facets = admin.ShowFacets.ALWAYS
     search_fields = ["title", "place", "summary", "text"]
     prepopulated_fields = {"slug": ["title"]}
     inlines = [CaseEventInline, CaseSourceInline]

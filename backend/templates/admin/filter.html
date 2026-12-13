@@ -1,0 +1,9 @@
+{# Django's own template, only with a capital letter in the title. #}
+<details data-filter-title="{{ title|capfirst }}" open>
+  <summary>{{ title|capfirst }}</summary>
+  <ul>
+    {% for choice in choices %}
+    <li{% if choice.selected %} class="selected"{% endif %}><a href="{{ choice.query_string|iriencode }}">{{ choice.display }}</a></li>
+    {% endfor %}
+  </ul>
+</details>

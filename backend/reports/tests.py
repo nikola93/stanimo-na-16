@@ -1,10 +1,13 @@
 import json
 from datetime import timedelta
+from decimal import Decimal
 from io import BytesIO
+from smtplib import SMTPDataError
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -12,11 +15,14 @@ from django.urls import reverse
 from django.utils import timezone
 from PIL import ExifTags, Image
 
+from cases.models import Case
+
 from .inspections import CONTACTS, EMAIL_NOTES, NO_EMAIL, inspections_for
-from .models import Report, ReportPhoto
+from .models import Petition, Report, ReportPhoto
 from .municipalities import MUNICIPALITIES
 from .petition import describe_building
 from .serializers import MAX_PHOTOS
+from .similar import similarities
 
 
 def make_photo(name="marko-markovic.jpg", image_format="JPEG", size=(40, 30), **save_options):
@@ -192,6 +198,38 @@ class ReportApiTests(TestCase):
         self.assertContains(page, "Dom zdravlja")
         self.assertNotContains(page, "Osnovna škola")
 
+    def test_reports_are_grouped_by_case(self):
+        case = Case.objects.create(title="Stanica Prokop", slug="prokop", place="Beograd", summary="Pukotina.")
+        # The sender cannot choose the case.
+        self.client.post(self.url, self.data | {"case": case.pk})
+        self.client.post(self.url, self.data | {"building_name": "Dom zdravlja"})
+        report = Report.objects.get(building_name="Osnovna škola")
+        self.assertIsNone(report.case)
+
+        self.client.force_login(get_user_model().objects.create_superuser("admin"))
+        page = self.client.get(reverse("admin:reports_report_change", args=[report.pk]))
+        self.assertContains(page, "add_id_case")
+        self.assertNotContains(page, "delete_id_case")
+        self.client.post(
+            reverse("admin:reports_report_change", args=[report.pk]),
+            {"status": "new", "case": case.pk, "photos-TOTAL_FORMS": 0, "photos-INITIAL_FORMS": 0},
+        )
+        report.refresh_from_db()
+        self.assertEqual(report.case, case)
+
+        url = reverse("admin:reports_report_changelist")
+        page = self.client.get(url)
+        case_url = reverse("admin:cases_case_change", args=[case.pk])
+        self.assertContains(page, f'<a href="{case_url}">Stanica Prokop</a>', html=True)
+        self.assertContains(page, "Bez slučaja (1)")
+        page = self.client.get(url, {"case__id__exact": case.pk})
+        self.assertContains(page, "Osnovna škola")
+        self.assertNotContains(page, "Dom zdravlja")
+
+        case.delete()
+        report.refresh_from_db()
+        self.assertIsNone(report.case)
+
     def test_admin_can_process_but_not_rewrite_a_report(self):
         self.client.post(self.url, self.data)
         report = Report.objects.get()
@@ -214,27 +252,37 @@ class ReportApiTests(TestCase):
         self.assertEqual(report.internal_note, "Poslato opštini.")
         self.assertEqual(report.description, self.data["description"])
 
-    def test_petition_is_made_from_the_report(self):
-        self.client.post(
-            self.url,
-            self.data
-            | {
-                "noticed_on": "2026-12-01",
-                "location_in_building": "Prvi sprat",
-                "previous_reports": "Pisao sam direktoru.",
-                "photos": [make_photo()],
-            },
-        )
+    def make_petition(self, user_fields=None, **data):
+        """Sends a report, signs in to the admin and opens a new petition from that report."""
+        self.client.post(self.url, self.data | data)
+        self.user = get_user_model().objects.create_superuser("admin", **(user_fields or {}))
+        self.client.force_login(self.user)
         report = Report.objects.get()
-        url = reverse("admin:reports_report_petition", args=[report.pk])
-        self.assertEqual(self.client.get(url).status_code, 302)
+        response = self.client.post(reverse("admin:reports_report_petition", args=[report.pk]))
+        petition = Petition.objects.get()
+        self.petition_url = reverse("admin:reports_petition_change", args=[petition.pk])
+        self.assertRedirects(response, self.petition_url)
+        return petition
 
-        self.client.force_login(get_user_model().objects.create_superuser("admin"))
-        self.assertContains(self.client.get(reverse("admin:reports_report_change", args=[report.pk])), url)
-        page = self.client.get(url)
+    def petition_form(self, petition, **changes):
+        return {
+            "reports": [report.pk for report in petition.reports.all()],
+            "inspections": petition.inspections,
+            "subject": petition.subject,
+            "text": "Molimo za hitan nadzor.",
+            "photos": [photo.pk for photo in petition.photos.all()],
+            "reply_to": "ana@example.com",
+        } | changes
 
-        text = page.context["text"]
-        self.assertTrue(text.startswith("Građevinska inspekcija, Novi Sad\n\nPredmet:"))
+    def test_petition_is_made_from_the_report(self):
+        petition = self.make_petition(
+            noticed_on="2026-12-01",
+            location_in_building="Prvi sprat",
+            previous_reports="Pisao sam direktoru.",
+            photos=[make_photo()],
+        )
+        report = petition.reports.get()
+
         for expected in (
             "Osnovna škola, Glavna 1, Novi Sad",
             report.reference,
@@ -242,47 +290,247 @@ class ReportApiTests(TestCase):
             "- Pukotine u zidovima",
             "Mesto u objektu: Prvi sprat",
             self.data["description"],
-            "Prilozi: fotografije (1)",
             "[ime i prezime ili naziv podnosioca]",
         ):
             with self.subTest(expected):
-                self.assertIn(expected, text)
+                self.assertIn(expected, petition.text)
+        self.assertEqual(petition.inspections, ["municipal"])
+        self.assertEqual(petition.photos.count(), 1)
+
+        page = self.client.get(self.petition_url)
         # Earlier reports can reveal the sender, so only the staff see them.
-        self.assertNotIn("direktoru", text)
+        self.assertNotIn("direktoru", petition.text)
         self.assertContains(page, "Pisao sam direktoru.")
         self.assertContains(page, CONTACTS["municipal"]["Novi Sad"]["email"])
 
-    def test_petition_to_more_inspections_signed_by_the_user(self):
-        self.client.post(self.url, self.data)
-        self.client.force_login(
-            get_user_model().objects.create_superuser("admin", "ana@example.com", first_name="Ana", last_name="Anić")
+        # The same draft opens again, instead of a second one.
+        self.assertContains(
+            self.client.get(reverse("admin:reports_report_change", args=[report.pk])), self.petition_url
         )
+        self.client.post(reverse("admin:reports_report_petition", args=[report.pk]))
+        self.assertEqual(Petition.objects.count(), 1)
 
-        page = self.client.get(
-            reverse("admin:reports_report_petition", args=[Report.objects.get().pk]), {"to": ["municipal", "republic"]}
-        )
+    def send_reports(self, *changes):
+        """Sends a report for each dictionary of changes, the oldest first."""
+        for change in changes:
+            self.client.post(self.url, self.data | change)
+        return list(Report.objects.order_by("created_at"))
 
-        text = page.context["text"]
-        self.assertTrue(
-            text.startswith("Građevinska inspekcija, Novi Sad\nRepublička građevinska inspekcija\n\nPredmet:")
+    def test_one_petition_from_marked_reports(self):
+        reports = self.send_reports(
+            {"noticed_on": "2026-12-01", "photos": [make_photo()]},
+            {"building_name": "OŠ Đura Jakšić", "description": "Otpada malter.", "photos": [make_photo()]},
+            {"municipality": "Beograd: Zemun"},
         )
-        self.assertIn("na ana@example.com.", text)
-        self.assertTrue(text.endswith("Ana Anić"))
-        self.assertIn("U prijavi je navedeno sledeće", text)
-        self.assertNotIn("Prilozi", text)
-        self.assertEqual(
-            page.context["emails"],
-            f"{CONTACTS['municipal']['Novi Sad']['email']},{CONTACTS['republic']['email']}",
-        )
-
-    def test_petition_without_an_email_address(self):
-        self.client.post(self.url, self.data | {"municipality": "Čačak"})
         self.client.force_login(get_user_model().objects.create_superuser("admin"))
+        url = reverse("admin:reports_report_changelist")
+        action = {"action": "make_one_petition", "_selected_action": [report.pk for report in reports]}
 
-        page = self.client.get(reverse("admin:reports_report_petition", args=[Report.objects.get().pk]))
+        # These are not for the same inspection.
+        self.assertContains(self.client.post(url, action, follow=True), "nisu iz istog mesta")
+        self.assertFalse(Petition.objects.exists())
 
-        self.assertContains(page, NO_EMAIL)
-        self.assertNotContains(page, "mailto:")
+        action["_selected_action"].pop()
+        page = self.client.post(url, action, follow=True)
+        self.client.post(url, action)
+        petition = Petition.objects.get()
+        self.assertEqual(set(petition.reports.all()), set(reports[:2]))
+        self.assertEqual(petition.photos.count(), 2)
+        for expected in (
+            "(ukupno 2)",
+            f"1. Prijava broj {reports[0].reference}, primljena",
+            "Primećeno 1.12.2026.",
+            f"2. Prijava broj {reports[1].reference}, primljena",
+            "Objekat je u njoj naveden kao: OŠ Đura Jakšić, Glavna 1, Novi Sad",
+            self.data["description"],
+            "Otpada malter.",
+        ):
+            with self.subTest(expected):
+                self.assertIn(expected, petition.text)
+        for report in reports[:2]:
+            self.assertContains(page, report.reference)
+            self.assertEqual(report.draft_petition(), petition)
+
+        with override_settings(RESEND_API_KEY="test"):
+            form = self.petition_form(petition, _send="")
+            page = self.client.post(reverse("admin:reports_petition_change", args=[petition.pk]), form, follow=True)
+        self.assertEqual(len(mail.outbox[0].attachments), 2)
+        self.assertEqual(Report.objects.filter(status=Report.Status.FORWARDED).count(), 2)
+        # The petition lists its reports, and stays when they are deleted.
+        for report in reports[:2]:
+            self.assertContains(page, reverse("admin:reports_report_change", args=[report.pk]))
+        Report.objects.all().delete()
+        petition.refresh_from_db()
+        self.assertEqual(petition.text, mail.outbox[0].body)
+        self.assertContains(self.client.get(reverse("admin:reports_petition_change", args=[petition.pk])), "Obrisane")
+        self.assertContains(self.client.get(reverse("admin:reports_petition_changelist")), "Osnovna škola")
+
+    def test_similar_report_can_be_added_to_a_petition(self):
+        petition = self.make_petition(photos=[make_photo(), make_photo()])
+        left_out, kept = petition.photos.order_by("pk")
+        [first, second, other] = self.send_reports(
+            {"building_name": "Skola", "photos": [make_photo()]}, {"building_name": "Dom zdravlja", "address": "Ada 5"}
+        )
+        page = self.client.get(self.petition_url)
+        self.assertContains(page, second.reference)
+        self.assertContains(page, "slična adresa")
+        self.assertNotContains(page, other.reference)
+
+        form = self.petition_form(petition, photos=[kept.pk], reports=[first.pk, second.pk])
+        # Saving alone would leave a text that does not match the reports.
+        self.assertContains(self.client.post(self.petition_url, form | {"_save": ""}), "Prvo napravite tekst ponovo")
+        self.assertEqual(petition.reports.count(), 1)
+
+        self.client.post(self.petition_url, form | {"_reports": ""})
+        petition.refresh_from_db()
+        self.assertEqual(petition.reports.count(), 2)
+        self.assertIn(second.reference, petition.text)
+        self.assertIn("na ana@example.com.", petition.text)
+        self.assertEqual(set(petition.photos.all()), {kept, *second.photos.all()})
+
+        photos = [photo.pk for photo in petition.photos.all()]
+        self.client.post(self.petition_url, form | {"_reports": "", "reports": [second.pk], "photos": photos})
+        petition.refresh_from_db()
+        self.assertEqual(petition.reports.get(), second)
+        self.assertEqual(set(petition.photos.all()), set(second.photos.all()))
+        self.assertNotIn(first.reference, petition.text)
+
+    @override_settings(RESEND_API_KEY="test")
+    def test_too_large_photos_are_not_sent(self):
+        petition = self.make_petition(photos=[make_photo()])
+
+        with patch("reports.admin.MAX_PHOTOS_MB", 0):
+            page = self.client.post(self.petition_url, self.petition_form(petition, _send=""))
+
+        self.assertContains(page, "Izostavite neke")
+        self.assertEqual(mail.outbox, [])
+
+    def test_petition_is_only_for_the_admin(self):
+        self.client.post(self.url, self.data)
+        response = self.client.post(reverse("admin:reports_report_petition", args=[Report.objects.get().pk]))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Petition.objects.exists())
+
+    @override_settings(PETITION_SENDER="Petitions <petitions@example.com>")
+    def test_petition_is_signed_by_the_user(self):
+        petition = self.make_petition({"email": "ana@example.com", "first_name": "Ana", "last_name": "Anić"})
+
+        self.assertTrue(petition.text.endswith("Ana Anić"))
+        self.assertIn("U prijavi je navedeno sledeće", petition.text)
+        # Replies go to the sender of the petitions, not to the private address of the user.
+        self.assertEqual(petition.reply_to, "petitions@example.com")
+        self.assertIn("na petitions@example.com.", petition.text)
+
+    @override_settings(RESEND_API_KEY="test")
+    def test_sends_petition_once_and_keeps_it(self):
+        petition = self.make_petition(photos=[make_photo(), make_photo()])
+        photo = petition.photos.first()
+        form = self.petition_form(petition, inspections=["municipal", "republic"], photos=[photo.pk], _send="")
+
+        page = self.client.post(self.petition_url, form, follow=True)
+
+        self.assertContains(page, "Predstavka je poslata")
+        [email] = mail.outbox
+        addresses = [CONTACTS["municipal"]["Novi Sad"]["email"], CONTACTS["republic"]["email"]]
+        self.assertEqual(email.to, addresses)
+        self.assertEqual(email.reply_to, ["ana@example.com"])
+        self.assertEqual(
+            email.body,
+            "Građevinska inspekcija, Novi Sad\nRepublička građevinska inspekcija\n\n"
+            "Molimo za hitan nadzor.\n\nPrilozi: fotografije (1)",
+        )
+        self.assertEqual([attachment.filename for attachment in email.attachments], [photo.download_name])
+        self.assertIn("Resend-Idempotency-Key", email.extra_headers)
+
+        petition.refresh_from_db()
+        self.assertIsNotNone(petition.sent_at)
+        self.assertEqual((petition.sent_to, petition.sent_by, petition.text), (addresses, self.user, email.body))
+        self.assertEqual(petition.reports.get().status, Report.Status.FORWARDED)
+
+        # A sent petition can only be read.
+        self.assertNotContains(page, 'name="_send"')
+        self.assertEqual(self.client.post(self.petition_url, form).status_code, 403)
+        self.assertEqual(len(mail.outbox), 1)
+
+    @override_settings(RESEND_API_KEY="test")
+    def test_trial_goes_only_to_the_address_for_replies(self):
+        petition = self.make_petition()
+
+        self.client.post(self.petition_url, self.petition_form(petition, _trial=""))
+
+        [email] = mail.outbox
+        self.assertEqual(email.to, ["ana@example.com"])
+        self.assertTrue(email.subject.startswith("PROBA: "))
+        petition.refresh_from_db()
+        self.assertIsNone(petition.sent_at)
+        self.assertEqual(petition.text, "Molimo za hitan nadzor.")
+        self.assertEqual(petition.reports.get().status, Report.Status.NEW)
+
+    @override_settings(RESEND_API_KEY="test")
+    def test_unfinished_petition_is_not_sent(self):
+        petition = self.make_petition()
+        for changes in ({"text": "Za [mesto]"}, {"reply_to": ""}, {"inspections": []}):
+            with self.subTest(changes):
+                page = self.client.post(self.petition_url, self.petition_form(petition, _send="", **changes))
+                self.assertContains(page, "errorlist")
+                # It can still be saved for later.
+                response = self.client.post(self.petition_url, self.petition_form(petition, _save="", **changes))
+                self.assertEqual(response.status_code, 302)
+        self.assertEqual(mail.outbox, [])
+
+    @override_settings(RESEND_API_KEY="test")
+    def test_petition_without_an_email_address_is_not_sent(self):
+        petition = self.make_petition(municipality="Čačak")
+
+        self.assertContains(self.client.get(self.petition_url), NO_EMAIL)
+        page = self.client.post(self.petition_url, self.petition_form(petition, _send=""))
+
+        self.assertContains(page, "imejl adresa nije poznata")
+        self.assertEqual(mail.outbox, [])
+
+    @override_settings(RESEND_API_KEY="test")
+    def test_failed_sending_leaves_a_draft(self):
+        petition = self.make_petition()
+
+        with (
+            patch("reports.petition.EmailMessage.send", side_effect=SMTPDataError(550, b"Domain is not verified")),
+            self.assertLogs("reports.admin", "ERROR"),
+        ):
+            page = self.client.post(self.petition_url, self.petition_form(petition, _send=""), follow=True)
+
+        self.assertContains(page, "Slanje nije uspelo")
+        self.assertContains(page, "Domain is not verified")
+        petition.refresh_from_db()
+        self.assertIsNone(petition.sent_at)
+        self.assertEqual(petition.text, "Molimo za hitan nadzor.")
+        self.assertEqual(petition.reports.get().status, Report.Status.NEW)
+
+    @override_settings(RESEND_API_KEY="")
+    def test_nothing_is_sent_without_a_key(self):
+        petition = self.make_petition()
+        self.assertContains(self.client.get(self.petition_url), "Slanje još nije podešeno")
+
+        self.client.post(self.petition_url, self.petition_form(petition, _send=""))
+
+        self.assertEqual(mail.outbox, [])
+        petition.refresh_from_db()
+        self.assertIsNone(petition.sent_at)
+
+    def test_reports_can_be_filtered_by_petition(self):
+        petition = self.make_petition()
+        url = reverse("admin:reports_report_changelist")
+
+        for value, expected in (("draft", 1), ("sent", 0), ("none", 0)):
+            with self.subTest(value):
+                self.assertEqual(self.client.get(url, {"petition": value}).context["cl"].result_count, expected)
+        self.assertContains(self.client.get(url), self.petition_url)
+
+        petition_list = reverse("admin:reports_petition_changelist")
+        self.assertContains(self.client.get(petition_list, {"sent": "no"}), petition.reports.get().reference)
+        self.assertNotContains(self.client.get(petition_list, {"sent": "yes"}), petition.reports.get().reference)
+        self.client.post(petition_list, {"action": "delete_selected", "_selected_action": [petition.pk], "post": "yes"})
+        self.assertFalse(Petition.objects.exists())
 
     def test_deleting_a_report_deletes_its_photo_files(self):
         self.client.post(self.url, self.data | {"photos": [make_photo()]})
@@ -293,6 +541,27 @@ class ReportApiTests(TestCase):
             Report.objects.get().delete()
 
         self.assertFalse(image.storage.exists(image.name))
+
+
+class SimilarReportTests(SimpleTestCase):
+    def test_finds_the_same_building(self):
+        school = {"building_name": "OŠ „Đura Jakšić“", "municipality": "Beograd: Barajevo", "address": "Maršala Tita 5"}
+        near = {"latitude": Decimal("44.58"), "longitude": Decimal("20.41")}
+        cases = [
+            ({"building_name": "Djura Jaksic"}, ["sličan naziv"]),
+            ({"building_name": "ОШ Ђура Јакшић"}, ["sličan naziv"]),
+            ({"building_name": "Osnovna škola"}, []),
+            ({"address": "Marsala Tita 5, Barajevo"}, ["slična adresa"]),
+            ({"address": "Barajevo"}, []),
+            (near, ["blizu na mapi"]),
+            ({"latitude": Decimal("44.59"), "longitude": Decimal("20.41")}, []),
+        ]
+        for fields, expected in cases:
+            with self.subTest(fields):
+                other = Report(
+                    **{"building_name": "Vrtić", "municipality": "Beograd: Barajevo", "address": "-"} | fields
+                )
+                self.assertEqual(similarities(Report(**school, **near), other), expected)
 
 
 class InspectionTests(SimpleTestCase):

@@ -29,11 +29,18 @@ class Inspection:
     email: str = ""
     phone: str = ""
 
+    def __str__(self):
+        return self.name
+
+
+def inspection_place(municipality):
+    """The building inspection in Belgrade belongs to the city, not to its municipalities."""
+    return "Beograd" if municipality.startswith("Beograd: ") else municipality
+
 
 def inspections_for(municipality):
     """The inspections that can be competent for a building there, the most likely one first."""
-    # The building inspection in Belgrade belongs to the city, not to its municipalities.
-    place = "Beograd" if municipality.startswith("Beograd: ") else municipality
+    place = inspection_place(municipality)
     local = CONTACTS["municipal"][place]
     if local.get("email"):
         note = EMAIL_NOTES[local["kind"]]

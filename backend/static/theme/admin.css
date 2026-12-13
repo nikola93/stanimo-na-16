@@ -1,0 +1,1111 @@
+/*
+The admin in the design of the public site: the colors, the font and the shapes are the ones in frontend/src/style.css.
+It is loaded after Django's own styles, see templates/admin/base_site.html.
+*/
+
+@font-face {
+  font-family: 'Archivo Variable';
+  font-display: swap;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  src: url('archivo-latin-ext-wdth-normal.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Archivo Variable';
+  font-display: swap;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  src: url('archivo-latin-wdth-normal.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+html {
+  /* Django's text is 11 to 14 pixels, in rem. This makes all of it a quarter larger, so 1rem is 20 pixels here. */
+  font-size: 125%;
+}
+
+:root {
+  --concrete: #dfe1de;
+  --concrete-deep: #cbcecb;
+  --ink: #1b1e20;
+  --ink-soft: #4a5053;
+  --minium: #b5371c;
+  --line: rgb(27 30 32 / 25%);
+  /* Keeps the content in the middle of a wide screen. */
+  --gutter: max(32px, calc((100% - 1336px) / 2));
+
+  --font-family-primary: 'Archivo Variable', system-ui, sans-serif;
+  --primary: var(--ink);
+  --secondary: var(--ink);
+  --accent: var(--ink);
+  --body-fg: var(--ink);
+  --body-bg: var(--concrete);
+  --body-quiet-color: var(--ink-soft);
+  --body-medium-color: var(--ink);
+  --body-loud-color: var(--ink);
+  --header-bg: var(--ink);
+  --header-color: var(--concrete);
+  --header-link-color: var(--concrete);
+  --link-fg: var(--ink);
+  --link-hover-color: var(--ink);
+  --link-selected-fg: var(--ink);
+  --hairline-color: var(--line);
+  --border-color: var(--ink);
+  --error-fg: var(--minium);
+  --darkened-bg: var(--concrete);
+  --selected-bg: var(--concrete-deep);
+  --selected-row: var(--concrete-deep);
+  --button-fg: var(--concrete);
+  --button-bg: var(--ink);
+  --button-hover-bg: var(--minium);
+  --default-button-bg: var(--ink);
+  --default-button-hover-bg: var(--minium);
+  --close-button-bg: var(--ink);
+  --close-button-hover-bg: var(--minium);
+  --delete-button-bg: var(--minium);
+  --delete-button-hover-bg: var(--ink);
+  --message-info-bg: #fff;
+  --message-success-bg: #fff;
+  --message-warning-bg: #fff;
+  --message-error-bg: #fff;
+}
+
+/* TEXT */
+
+body {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+.module h2,
+.module caption,
+.inline-group h2,
+fieldset .fieldset-heading,
+fieldset .inline-heading {
+  font-stretch: 78%;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  word-spacing: 0.06em;
+  text-wrap: balance;
+}
+
+h1 {
+  margin-bottom: 8px;
+  color: var(--minium);
+  font-size: 2.4rem;
+  line-height: 1;
+}
+
+.titles h2 {
+  margin: 12px 0 0;
+  font-size: 1.2rem;
+  line-height: 1.2;
+}
+
+h3 {
+  font-size: 1rem;
+}
+
+p,
+li,
+dt,
+dd,
+td,
+th,
+label,
+legend,
+.form-row,
+.form-row p,
+.paginator,
+.datetime span {
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.help,
+p.help,
+form p.help,
+div.help,
+form div.help,
+div.help li,
+.small,
+.mini,
+.description {
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+a:not([role='button'], .object-tools a, .button):is(:link, :visited) {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+a:not([role='button'], .object-tools a, .button):is(:hover, :focus) {
+  text-decoration-thickness: 3px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--minium);
+  outline-offset: 3px;
+}
+
+/* Django's icons are green, yellow and blue. */
+:is(.addlink, .changelink, .viewlink, .hidelink, .deletelink):not(.object-tools a, .submit-row a),
+.related-widget-wrapper-link img,
+.datetimeshortcuts {
+  background-position-y: 6px;
+  filter: grayscale(1);
+}
+
+/* HEADER */
+
+#container {
+  min-width: 0;
+}
+
+#header {
+  flex-flow: row wrap;
+  gap: 4px 32px;
+  margin: 0 var(--gutter);
+  padding: 14px 0;
+  border-bottom: 2px solid var(--ink);
+  background: none;
+  color: var(--ink);
+}
+
+#site-name {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+#user-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  margin: 0;
+}
+
+#user-tools,
+#user-tools a,
+#logout-form button {
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.8;
+  text-transform: none;
+}
+
+#site-name a:is(:link, :visited),
+#user-tools a:is(:link, :visited),
+#logout-form button {
+  margin: 0;
+  border: 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+#site-name a:hover,
+#user-tools a:hover,
+#logout-form button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+ol.breadcrumbs {
+  margin: 0 var(--gutter);
+  padding: 20px 0 0;
+  background: none;
+  color: var(--ink-soft);
+}
+
+ol.breadcrumbs li {
+  font-size: 0.8rem;
+}
+
+ol.breadcrumbs a:is(:link, :visited, :hover) {
+  color: var(--ink-soft);
+}
+
+/* The name of the app. It repeats the next step, because each app has one kind of page. */
+ol.breadcrumbs li:nth-child(2):not([aria-current], :last-child) {
+  display: none;
+}
+
+#content {
+  margin: 0 var(--gutter);
+  padding: 24px 0 64px;
+}
+
+.titles-and-tools {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px 32px;
+  margin-bottom: 28px;
+}
+
+.titles {
+  flex: 1 1 20rem;
+}
+
+ul.messagelist {
+  margin: 20px var(--gutter) 0;
+}
+
+ul.messagelist li {
+  margin: 0 0 8px;
+  padding: 12px 16px 12px 48px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background-position: 18px 18px;
+  font-size: 0.85rem;
+}
+
+ul.messagelist li.error,
+.errornote {
+  border: 2px solid var(--minium);
+}
+
+.errornote {
+  margin-bottom: 24px;
+  padding: 12px 16px;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 0.85rem;
+}
+
+ul.errorlist li {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+/* BUTTONS */
+
+.button,
+a.button,
+form .button,
+input[type='submit'],
+input[type='button'],
+.submit-row input,
+.submit-row input.default,
+.submit-row a.closelink,
+.submit-row a.deletelink,
+.object-tools a:is(:link, :visited),
+#toolbar form input[type='submit'],
+.actions .button,
+.delete-confirmation form input[type='submit'],
+.delete-confirmation form .cancel-link {
+  box-sizing: border-box;
+  height: auto;
+  margin: 0;
+  padding: 10px 20px;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--ink);
+  color: var(--concrete);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.3;
+  text-decoration: none;
+  text-transform: none;
+}
+
+.button:is(:hover, :focus),
+input[type='submit']:is(:hover, :focus),
+input[type='button']:is(:hover, :focus),
+.submit-row a.closelink:is(:hover, :focus),
+.object-tools a:is(:hover, :focus),
+#toolbar form input[type='submit']:is(:hover, :focus),
+.actions .button:is(:hover, :focus),
+.delete-confirmation form .cancel-link:is(:hover, :focus) {
+  border-color: var(--minium);
+  background: var(--minium);
+  color: #fff;
+}
+
+/* Less important than the main button next to them. */
+.button.secondary,
+.submit-row input:not(.default),
+.submit-row a.closelink,
+.object-tools a.historylink,
+.object-tools a.viewsitelink,
+.actions .button,
+.delete-confirmation form .cancel-link {
+  background: none;
+  color: var(--ink);
+}
+
+.login .submit-row input,
+.submit-row input:only-of-type {
+  background: var(--ink);
+  color: var(--concrete);
+}
+
+.submit-row a.deletelink,
+.delete-confirmation form input[type='submit'] {
+  border-color: var(--minium);
+  background: none;
+  color: var(--minium);
+}
+
+.submit-row a.deletelink:is(:hover, :focus),
+.delete-confirmation form input[type='submit'],
+.delete-confirmation form input[type='submit']:is(:hover, :focus) {
+  background: var(--minium);
+  color: #fff;
+}
+
+.submit-row {
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 32px;
+  padding: 20px 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.delete-confirmation form .cancel-link {
+  margin-left: 12px;
+}
+
+.object-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.object-tools li + li {
+  margin: 0;
+}
+
+.object-tools a:is(.viewsitelink, .addlink) {
+  background-image: none;
+}
+
+/* FIELDS */
+
+input:not([type]),
+input:is([type='text'], [type='password'], [type='email'], [type='url'], [type='number'], [type='tel']),
+textarea,
+select,
+.vTextField,
+#toolbar #searchbar,
+.actions select {
+  box-sizing: border-box;
+  max-width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: 8px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background-color: #fff;
+  color: var(--ink);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+textarea {
+  max-height: none;
+}
+
+select:not([multiple]) {
+  padding-right: 40px;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%231b1e20' stroke-width='2'%3E%3Cpath d='m3 6 5 5 5-5'/%3E%3C/svg%3E");
+  background-position: right 12px center;
+  background-repeat: no-repeat;
+  background-size: 16px;
+}
+
+:is(input:not([type='checkbox'], [type='submit'], [type='button'], [type='file']), textarea, select):focus-visible {
+  border-color: var(--ink);
+  outline: 3px solid var(--ink);
+  outline-offset: -1px;
+}
+
+.errors :is(input, select, textarea) {
+  border: 2px solid var(--minium);
+}
+
+input[type='checkbox'] {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  appearance: none;
+  background: #fff;
+  vertical-align: middle;
+}
+
+input[type='checkbox']:checked {
+  background: var(--ink)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E");
+}
+
+@media (forced-colors: active) {
+  input[type='checkbox'],
+  select:not([multiple]) {
+    appearance: auto;
+  }
+}
+
+/* SECTIONS OF A FORM */
+
+.module,
+.inline-related fieldset {
+  background: none;
+}
+
+fieldset.module,
+.inline-group {
+  margin-bottom: 40px;
+  border-top: 2px solid var(--ink);
+}
+
+.inline-group fieldset.module {
+  margin: 0;
+  border: 0;
+}
+
+fieldset .fieldset-heading,
+fieldset .inline-heading,
+.module h2,
+.module caption,
+.inline-group h2 {
+  padding: 16px 0 8px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 1.4rem;
+  line-height: 1.1;
+  text-transform: none;
+}
+
+.form-row {
+  /* Django's "hidden" would cut the outline of a focused field. */
+  overflow: visible;
+  overflow-wrap: anywhere;
+  padding: 16px 0;
+}
+
+.form-row:last-child {
+  border-bottom: 0;
+}
+
+.form-row label,
+.form-row legend {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.form-row .help {
+  margin-top: 0;
+}
+
+/* What was reported cannot be changed, so it reads like a list: the name on the left and the value on the right. */
+.flex-container:has(> .readonly) {
+  flex-direction: row;
+  gap: 24px;
+}
+
+.flex-container:has(> .readonly) > label {
+  flex: 0 0 11rem;
+  padding: 0;
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+.flex-container > .readonly,
+.aligned label + div.readonly {
+  max-width: 70ch;
+  padding: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+::file-selector-button {
+  margin-right: 12px;
+  padding: 8px 16px;
+  border: 2px solid var(--ink);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+}
+
+.inline-group .tabular :is(td, thead th) {
+  padding-right: 16px;
+  padding-left: 0;
+  font-size: 0.85rem;
+}
+
+.inline-group .tabular tr.has_original td {
+  padding-top: 2.2rem;
+}
+
+.inline-group .tabular tr td.original {
+  padding: 0;
+}
+
+.inline-group .tabular td.original p {
+  height: auto;
+  padding: 10px 0;
+  font-size: 0.8rem;
+  line-height: 1.2;
+}
+
+/* The calendar and the clock that open from a field. */
+.calendar caption,
+.clockbox h2 {
+  padding: 12px 0;
+  background: var(--ink);
+  color: var(--concrete);
+  font-size: 1rem;
+}
+
+.clearable-file-input {
+  margin-left: 12px;
+}
+
+.clearable-file-input label {
+  font-size: 0.85rem;
+}
+
+/* The lists of groups and permissions of a user. */
+.form-row .selector-chosen-title label {
+  color: var(--concrete);
+}
+
+:is(.selector-chooseall, .selector-clearall) {
+  padding: 6px 12px;
+  border-radius: 0;
+  font-size: 0.8rem;
+}
+
+/* Three text fields fit next to each other. */
+.inline-group .tabular .vTextField {
+  width: 14em;
+}
+
+.inline-group .tabular :is(.vURLField, .url) {
+  width: 21em;
+  overflow-wrap: anywhere;
+}
+
+/* LISTS */
+
+thead th,
+tfoot td {
+  border-top: 0;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: none;
+}
+
+#changelist .results {
+  border-top: 2px solid var(--ink);
+}
+
+#changelist table :is(td, tbody th) {
+  padding: 14px 10px;
+}
+
+#changelist table tbody th {
+  font-weight: 700;
+}
+
+/* Without this the list is wider than the page. */
+#changelist table td.nowrap {
+  white-space: normal;
+}
+
+#changelist table tbody tr:hover {
+  background: #fff;
+}
+
+#changelist .changelist-form-container:has(#changelist-filter) > div {
+  max-width: 100%;
+}
+
+.list-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+#changelist .active-filters a:is(:link, :visited) {
+  padding: 10px 14px;
+  background: var(--concrete-deep);
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.5;
+  text-decoration: none;
+}
+
+.active-filters a::after {
+  content: ' ×' / '';
+  color: var(--minium);
+}
+
+#changelist .active-filters a:is(:link, :visited):hover {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+/* The field, the buttons and the number of results share one row of .list-tools. */
+.list-tools :is(#toolbar, #changelist-search, #changelist-search > div) {
+  display: contents;
+}
+
+#changelist-search label {
+  display: none;
+}
+
+#toolbar form #searchbar {
+  flex: 0 1 24rem;
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+
+#changelist-search .quiet {
+  flex: none;
+  order: 1;
+  width: auto;
+  margin: 0;
+}
+
+.active-filters {
+  display: flex;
+  flex: 0 0 100%;
+  flex-wrap: wrap;
+  order: 2;
+  gap: 12px;
+}
+
+#changelist .toplinks {
+  padding: 0 0 16px;
+  border: 0;
+}
+
+.change-list .toplinks :is(a, span) {
+  font-size: 0.85rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0;
+}
+
+.actions label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.85rem;
+}
+
+.actions select {
+  margin: 0;
+}
+
+.actions span:is(.all, .action-counter, .clear, .question) {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+#changelist .changelist-footer {
+  padding: 16px 0;
+  border-bottom: 0;
+}
+
+/* Opens from a button next to the search, see templates/admin/change_list.html. */
+#changelist-filter {
+  columns: 270px;
+  column-gap: 32px;
+  flex: none;
+  width: auto;
+  margin: 0 0 24px;
+  padding: 20px 24px 8px;
+  background: var(--concrete-deep);
+}
+
+#changelist-filter[hidden] {
+  display: none;
+}
+
+#changelist-filter details {
+  break-inside: avoid;
+  padding-bottom: 12px;
+}
+
+#changelist-filter details summary {
+  margin: 0;
+  padding: 0;
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+#changelist-filter details > summary::before {
+  margin-right: 6px;
+}
+
+#changelist-filter ul {
+  max-height: 360px;
+  margin: 4px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+}
+
+#changelist-filter li {
+  padding: 3px 0;
+}
+
+#changelist-filter li a:is(:link, :visited) {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+#changelist-filter li a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}
+
+#changelist-filter li.selected {
+  margin: 0;
+  padding-left: 0;
+  border: 0;
+  font-weight: 700;
+}
+
+#changelist-filter li.selected a:is(:link, :visited) {
+  color: var(--minium);
+}
+
+/* START PAGE */
+
+.dashboard #content {
+  width: auto;
+}
+
+.app-list .module {
+  border-top: 2px solid var(--ink);
+}
+
+.app-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.app-list table {
+  width: 100%;
+}
+
+/* These apps have one kind of page each, so its link is the heading. */
+:is(.app-reports, .app-cases) caption {
+  display: none;
+}
+
+:is(.app-reports, .app-cases).module th a {
+  font-size: 1.4rem;
+  font-stretch: 78%;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  word-spacing: 0.06em;
+}
+
+.app-auth {
+  order: 1;
+}
+
+.app-list .module :is(td, th) {
+  vertical-align: middle;
+  padding: 12px 10px 12px 0;
+}
+
+.app-list .module caption a:is(:link, :visited) {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+/* SIGNING IN */
+
+.login #container {
+  width: min(100% - 40px, 24rem);
+  min-width: 0;
+  margin: 12vh auto 40px;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.login #header,
+.login #content {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.login #header {
+  justify-content: flex-start;
+  margin-bottom: 28px;
+}
+
+.login #site-name a:is(:link, :visited) {
+  color: var(--minium);
+  font-size: 2.8rem;
+  font-stretch: 78%;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  word-spacing: 0.06em;
+}
+
+.login .form-row {
+  padding: 0 0 20px;
+  border: 0;
+}
+
+.login .form-row #id_username,
+.login .form-row #id_password {
+  padding: 10px 12px;
+}
+
+.login .submit-row {
+  padding: 8px 0 0;
+}
+
+.login .submit-row input {
+  width: 100%;
+  padding: 16px 24px;
+  font-size: 0.9rem;
+}
+
+/* THE PETITION PAGE */
+
+.petition {
+  max-width: 820px;
+}
+
+.petition h2 {
+  margin: 40px 0 0;
+  padding: 16px 0 12px;
+  border-top: 2px solid var(--ink);
+  font-size: 1.4rem;
+  line-height: 1.1;
+}
+
+.petition .choice {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 4px 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.petition .choice label {
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.petition .choice div {
+  grid-column: 2;
+  overflow-wrap: anywhere;
+}
+
+.petition .copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 16px 0;
+}
+
+.petition form > p {
+  margin: 16px 0;
+}
+
+.petition .field {
+  margin: 20px 0;
+}
+
+.petition .field > label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.petition .field > .help {
+  margin: 0 0 8px;
+}
+
+.petition .field :is(input, textarea) {
+  width: 100%;
+  margin: 0;
+}
+
+.petition textarea {
+  min-height: 60vh;
+  padding: 16px;
+  line-height: 1.5;
+}
+
+.petition .notice {
+  padding: 12px 16px;
+  background: var(--concrete-deep);
+}
+
+/* What was sent, and the same summary before sending. */
+.petition dl {
+  margin: 0 0 24px;
+}
+
+.petition dl div {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 2px 24px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.petition dt {
+  margin: 0;
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+.petition dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.petition .letter {
+  padding: 24px;
+  background: #fff;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.petition dialog {
+  box-sizing: border-box;
+  width: min(600px, calc(100vw - 2 * var(--gutter)));
+  padding: 24px;
+  border: 2px solid var(--ink);
+  background: var(--concrete);
+  color: var(--ink);
+}
+
+.petition dialog::backdrop {
+  background: rgb(27 30 32 / 60%);
+}
+
+.petition dialog h2 {
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+}
+
+.petition dialog .submit-row {
+  margin: 0;
+  padding: 8px 0 0;
+}
+
+.petition .photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 0;
+}
+
+.petition .photos li {
+  list-style: none;
+}
+
+.petition .photos label {
+  color: var(--ink);
+}
+
+.petition .photos input {
+  margin: 0 6px 0 0;
+}
+
+.petition .photos img {
+  display: block;
+  max-width: 100%;
+  max-height: 180px;
+  margin-bottom: 4px;
+}
+
+/* SMALL SCREENS */
+
+@media (max-width: 1024px) {
+  #content-main {
+    float: none;
+  }
+}
+
+@media (max-width: 767px) {
+  :root {
+    --gutter: 20px;
+  }
+
+  h1 {
+    font-size: 2rem;
+  }
+
+  .titles {
+    flex-basis: auto;
+  }
+
+  .submit-row {
+    align-items: stretch;
+  }
+
+  #user-tools {
+    gap: 0 20px;
+  }
+
+  .flex-container:has(> .readonly) {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .flex-container:has(> .readonly) > label {
+    flex-basis: auto;
+    font-size: 0.8rem;
+  }
+
+  .aligned .form-row > div {
+    width: auto;
+  }
+
+  .petition dl div {
+    grid-template-columns: 1fr;
+  }
+}

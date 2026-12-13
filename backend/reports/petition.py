@@ -5,29 +5,29 @@ What only the sender of the petition can know is left in square brackets.
 """
 
 import re
+from email.utils import parseaddr
 
+from django.conf import settings
+from django.core.mail import EmailMessage
 from django.utils import timezone
 from django.utils.formats import date_format
 
-from .models import Issue
+from .inspections import inspections_for
+from .models import Issue, Petition, Report, ReportPhoto
 
 LETTER = """\
-{recipients}
-
 Predmet: Predstavka i zahtev za hitan vanredni inspekcijski nadzor objekta {building}
 
 Na osnovu člana 6. stav 4. i člana 18. Zakona o inspekcijskom nadzoru i čl. 175, 178. i 179. Zakona o planiranju i izgradnji podnosim predstavku zbog stanja objekta {building}.
 
-Predstavku podnosim na osnovu anonimne prijave broj {reference}, koju je {received} primio sajt „Stanimo na 16“. {noticed}:
+{findings}
 
-{issues}
-{details}
 Objekat svakodnevno koristi [ko i koliko ljudi]. Ovakvo stanje može da ugrozi život i zdravlje ljudi.
 
 Predlažem da inspekcija hitno izađe na teren, utvrdi stanje objekta i po potrebi naloži otklanjanje nedostataka ili zabrani korišćenje objekta ili njegovog dela.
 
 Na osnovu člana 18. st. 6. i 7. Zakona o inspekcijskom nadzoru tražim da me obavestite kako ste postupili po predstavci i kakav je ishod nadzora, na {reply_to}.
-{attachments}
+
 [mesto], {today}
 {sender}"""
 
@@ -50,27 +50,128 @@ def petition_subject(report):
     return f"Predstavka za građevinsku inspekciju: {describe_building(report)}"
 
 
-def petition_text(report, inspections, user):
-    details = []
+def describe_findings(report):
+    """What was reported. What the sender wrote about earlier reports is left out, because it can reveal them."""
+    parts = ["\n".join(f"- {Issue(value).label}" for value in report.issues)]
     if report.location_in_building:
-        details.append(f"Mesto u objektu: {report.location_in_building}")
-    details.append(f"Opis iz prijave:\n{report.description}")
+        parts.append(f"Mesto u objektu: {report.location_in_building}")
+    parts.append(f"Opis iz prijave:\n{report.description}")
     if report.latitude is not None:
-        details.append(f"Mesto na mapi: {report.latitude}, {report.longitude}")
+        parts.append(f"Mesto na mapi: {report.latitude}, {report.longitude}")
+    return "\n\n".join(parts)
 
-    photo_count = report.photos.count()
+
+def describe_reports(reports):
+    first, *others = reports
+    if not others:
+        noticed = (
+            f"Prema prijavi, {format_date(first.noticed_on)} primećeno je sledeće"
+            if first.noticed_on
+            else "U prijavi je navedeno sledeće"
+        )
+        return (
+            f"Predstavku podnosim na osnovu anonimne prijave broj {first.reference}, koju je "
+            f"{format_date(timezone.localtime(first.created_at))} primio sajt „Stanimo na 16“. {noticed}:\n\n"
+            f"{describe_findings(first)}"
+        )
+
+    parts = [
+        "Predstavku podnosim na osnovu više anonimnih prijava koje je primio sajt „Stanimo na 16“ "
+        f"(ukupno {len(reports)}). U njima je navedeno sledeće:"
+    ]
+    for number, report in enumerate(reports, 1):
+        title = (
+            f"{number}. Prijava broj {report.reference}, primljena {format_date(timezone.localtime(report.created_at))}"
+        )
+        if report.noticed_on:
+            title += f" Primećeno {format_date(report.noticed_on)}"
+        if describe_building(report) != describe_building(first):
+            title += f"\nObjekat je u njoj naveden kao: {describe_building(report)}"
+        parts += [title, describe_findings(report)]
+    return "\n\n".join(parts)
+
+
+def petition_text(reports, reply_to, user):
     return LETTER.format(
-        recipients="\n".join(inspection.name for inspection in inspections),
-        building=describe_building(report),
-        reference=report.reference,
-        received=format_date(timezone.localtime(report.created_at)),
-        noticed=f"Prema prijavi, {format_date(report.noticed_on)} primećeno je sledeće"
-        if report.noticed_on
-        else "U prijavi je navedeno sledeće",
-        issues="\n".join(f"- {Issue(value).label}" for value in report.issues),
-        details="".join(f"\n{detail}\n" for detail in details),
-        reply_to=user.email or "[adresa ili imejl za odgovor]",
-        attachments=f"\nPrilozi: fotografije ({photo_count})\n" if photo_count else "",
+        building=describe_building(reports[0]),
+        findings=describe_reports(reports),
+        reply_to=reply_to or "[adresa ili imejl za odgovor]",
         today=format_date(timezone.localdate()),
         sender=user.get_full_name() or "[ime i prezime ili naziv podnosioca]",
     )
+
+
+def make_petition(reports, user):
+    """Saves a draft for the most likely inspection, with all photos. The reports must be for the same inspection."""
+    petition = Petition.objects.create(
+        municipality=reports[0].municipality,
+        inspections=[inspections_for(reports[0].municipality)[0].key],
+        reply_to=parseaddr(settings.PETITION_SENDER)[1],
+    )
+    petition.reports.set(reports)
+    petition.photos.set(ReportPhoto.objects.filter(report__in=reports))
+    write_petition(petition, user)
+    return petition
+
+
+def write_petition(petition, user):
+    """Writes the text again from the reports. The oldest one names the building."""
+    reports = list(petition.reports.order_by("created_at"))
+    petition.building = reports[0].building_name
+    petition.subject = petition_subject(reports[0])
+    petition.text = petition_text(reports, petition.reply_to, user)
+    petition.save()
+
+
+def chosen_inspections(petition):
+    return [
+        inspection for inspection in inspections_for(petition.municipality) if inspection.key in petition.inspections
+    ]
+
+
+def whole_letter(petition):
+    """The text with the parts that depend on the chosen inspections and photos."""
+    recipients = "\n".join(inspection.name for inspection in chosen_inspections(petition))
+    photo_count = petition.photos.count()
+    attachments = f"\n\nPrilozi: fotografije ({photo_count})" if photo_count else ""
+    return f"{recipients}\n\n{petition.text}{attachments}"
+
+
+def can_send():
+    return settings.DEBUG or bool(settings.RESEND_API_KEY)
+
+
+def send_petition(petition, user):
+    """Sends the petition to the chosen inspections and records it. Raises an error if it is not accepted."""
+    petition.text = whole_letter(petition)
+    petition.sent_to = [inspection.email for inspection in chosen_inspections(petition)]
+    petition.sent_at = timezone.now()
+    petition.sent_by = user
+    # If the answer gets lost and somebody tries again, Resend does not send a petition with the same key twice.
+    key = f"petition-{petition.pk}-{petition.created_at:%Y%m%d%H%M%S}"
+    make_email(petition, petition.sent_to, headers={"Resend-Idempotency-Key": key}).send()
+    petition.save()
+    petition.reports.update(status=Report.Status.FORWARDED)
+
+
+def send_trial(petition):
+    """Sends the same email only to the address for replies."""
+    email = make_email(petition, [petition.reply_to])
+    email.subject = f"PROBA: {email.subject}"
+    email.body = whole_letter(petition)
+    email.send(using="trial")
+
+
+def make_email(petition, recipients, headers=None):
+    email = EmailMessage(
+        subject=petition.subject,
+        body=petition.text,
+        from_email=settings.PETITION_SENDER,
+        to=recipients,
+        reply_to=[petition.reply_to],
+        headers=headers,
+    )
+    for photo in petition.photos.all():
+        with photo.image.open("rb") as image:
+            email.attach(photo.download_name, image.read(), "image/jpeg")
+    return email

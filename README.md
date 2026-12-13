@@ -84,6 +84,17 @@ The site gets its own system user, `stanimo`, so other sites on the server canno
 
 4. Create an admin account with `runuser -u stanimo -- ../venv/bin/python manage.py createsuperuser`, and add the first cases with `runuser -u stanimo -- ../venv/bin/python manage.py add_first_cases`.
 
+### Sending petitions
+
+The admin sends petitions to the inspections through [Resend](https://resend.com/), from the address in `PETITION_SENDER` in `backend/config/settings.py`. Its domain must be verified there. Replies go to the same address, unless another one is entered with the petition, so it must also receive mail. On the live site, Cloudflare Email Routing forwards it to the mailbox of the project.
+
+1. In Resend, create an API key with "Sending access", limited to the domain of the site.
+2. On the server, put it in `/etc/stanimo-na-16/backend.env` as `RESEND_API_KEY` and run `systemctl restart stanimo-na-16`. Without the key, petitions can only be saved and copied.
+
+One petition can hold several reports about the same building: mark them in the list of reports and choose "Napravi jednu predstavku od označenih", or add them on the page of the petition, which suggests reports with a similar name or address, a close place on the map, or the same case (`backend/reports/similar.py`).
+
+With `DEBUG` on, petitions are never sent: the emails are saved in `backend/media/emails/`. With a separate key as `RESEND_API_KEY` in `.docker.env`, only the trials ("Pošalji probu sebi") are really sent, to the address for replies. Run `docker compose -f docker-compose.dev.yml up -d backend` after changing that file.
+
 ### Backups
 
 Every night, [restic](https://restic.net/) sends an encrypted copy of the database and the photos to Google Drive through [rclone](https://rclone.org/drive/), and keeps the last 14 days. Google cannot read the copies, and rclone sees only the files that it made, not the rest of the Drive. Set it up once:
@@ -117,9 +128,9 @@ restic restore --tag photos latest --target /
 - Report form text: `frontend/src/content/reportPage.ts`.
 - Cases (articles about specific buildings): in the admin, under "Slučajevi". Every claim needs a source in the list. The text around them is in `frontend/src/content/casesPage.ts`.
 - Contacts of the building inspections: `backend/reports/inspections.json`. The site and the admin both use them, so deploy both after a change.
-- Petition made from a report in the admin: `backend/reports/petition.py`. It follows the example in `frontend/src/content/guidePage.ts`.
+- Text of the petition made from reports in the admin: `LETTER` in `backend/reports/petition.py`. It follows the example in `frontend/src/content/guidePage.ts`.
 - Building types and issues offered in the form: `backend/reports/models.py` (run `makemigrations` after a change).
-- Colors, the font and shared form styles: `frontend/src/style.css`.
+- Colors, the font and shared form styles: `frontend/src/style.css`. The admin repeats them in `backend/static/theme/admin.css`.
 
 ## API
 

@@ -1,0 +1,161 @@
+{% extends "admin/change_form.html" %}
+{% load static %}
+
+{% block extrahead %}{{ block.super }}
+<script src="{% static "theme/petition.js" %}" defer></script>
+{% endblock %}
+
+{% block object-tools %}{% endblock %}
+
+{% block content %}
+<div id="content-main" class="petition">
+{% if original.sent_at %}
+  <dl>
+    <div><dt>Poslata</dt><dd>{{ original.sent_at }}</dd></div>
+    <div><dt>Kome</dt><dd>{% for email in original.sent_to %}{{ email }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>
+    <div><dt>Odgovor stiže na</dt><dd>{{ original.reply_to }}</dd></div>
+    <div><dt>Poslao nalog</dt><dd>{{ original.sent_by|default:"-" }}</dd></div>
+    <div>
+      <dt>Prijave</dt>
+      <dd>{% for report in original.reports.all %}<a href="{% url 'admin:reports_report_change' report.pk %}">{{ report }}</a><br>{% empty %}Obrisane{% endfor %}</dd>
+    </div>
+    <div><dt>Naslov</dt><dd>{{ original.subject }}</dd></div>
+  </dl>
+  <p class="letter">{{ original.text }}</p>
+  {% if original.photos.all %}
+  <h2>Priložene fotografije</h2>
+  <ul class="photos">
+    {% for photo in original.photos.all %}
+    <li><a href="{% url 'admin:reports_photo' photo.pk %}" target="_blank"><img src="{% url 'admin:reports_photo' photo.pk %}" alt="Fotografija {{ forloop.counter }}"></a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+{% else %}
+{% with form=adminform.form %}
+<form method="post" id="petition_form" novalidate>
+  {% csrf_token %}
+  {# Enter in a field uses the first button of the form. #}
+  <button type="submit" name="_save" class="visually-hidden" tabindex="-1" aria-hidden="true">Sačuvaj nacrt</button>
+  {% if errors %}<p class="errornote">Predstavka nije sačuvana ni poslata. Ispravite označena mesta.</p>{% endif %}
+
+  <h2>1. Prijave</h2>
+  {{ form.reports.errors }}
+  {% for option in form.reports %}
+  {% with report=option.data.value.instance reasons=option.data.label %}
+  <div class="choice">
+    {{ option.tag }}
+    <label for="{{ option.id_for_label }}">{{ report.building_name }}, {{ report.address }}</label>
+    <div>
+      <a href="{% url 'admin:reports_report_change' report.pk %}" target="_blank">{{ report.reference }}</a>, primljena {{ report.created_at|date:"j.n.Y." }}
+      {% if reasons %}<br><strong>Još nije u ovoj predstavci.</strong> Možda je isti objekat: {{ reasons }}.{% endif %}
+      {% for other in report.petitions.all %}{% if other.pk != original.pk %}<br>Druga predstavka: <a href="{% url 'admin:reports_petition_change' other.pk %}" target="_blank">{{ other.state }}</a>{% endif %}{% endfor %}
+      <br>{{ report.description|truncatewords:30 }}
+    </div>
+  </div>
+  {% endwith %}
+  {% endfor %}
+  <div id="apply-reports" hidden>
+    <p class="notice">Izbor prijava je promenjen. Tekst treba napraviti ponovo, a vaše izmene u njemu tada nestaju.</p>
+    <p><button type="submit" class="button" name="_reports">Napravi tekst ponovo</button></p>
+  </div>
+  <p class="help">Objekat nosi naziv i adresu iz najstarije prijave. Druge prijave možete da dodate i sa liste prijava: označite ih i izaberite radnju „Napravi jednu predstavku od označenih“.</p>
+
+  <h2>2. Kome se šalje</h2>
+  {{ form.inspections.errors }}
+  {% for option in form.inspections %}
+  {% with inspection=option.data.label %}
+  <div class="choice inspection">
+    {{ option.tag }}
+    <label for="{{ option.id_for_label }}">{{ inspection.name }}</label>
+    <div>
+      {% if inspection.email %}<span data-email>{{ inspection.email }}</span><br>{% endif %}
+      {% if inspection.phone %}Telefon: {{ inspection.phone }}<br>{% endif %}
+      {{ inspection.note }} <a href="{{ inspection.page }}" target="_blank" rel="noopener noreferrer">Proverite na zvaničnoj stranici</a>
+    </div>
+  </div>
+  {% endwith %}
+  {% endfor %}
+  <p>
+    Republička inspekcija je nadležna za železničke stanice, državne puteve, velike bolnice i slične objekte, a u Vojvodini je to pokrajinska.
+    Za zakrčene izlaze i opasne instalacije piše se i inspekciji zaštite od požara.
+    <a href="{{ guide_url }}" target="_blank" rel="noopener noreferrer">Ko je nadležan</a>
+  </p>
+
+  <h2>3. Tekst</h2>
+  <ul>
+    <li>Dopunite delove u uglastim zagradama.</li>
+    <li>Proverite da opis ne otkriva ko je poslao prijavu.</li>
+    {% for report in original.reports.all %}
+    {% if report.previous_reports %}
+    <li>Ono što u prijavi {{ report.reference }} piše o ranijim prijavama nije u tekstu, jer može da otkrije ko ju je poslao: „{{ report.previous_reports }}“</li>
+    {% endif %}
+    {% endfor %}
+    <li>Imena izabranih inspekcija dodaju se na početak, a broj fotografija na kraj.</li>
+  </ul>
+  <div class="field">
+    <label for="id_subject">Naslov imejla</label>
+    {{ form.subject.errors }}
+    <input type="text" name="subject" id="id_subject" maxlength="700" value="{{ form.subject.value|default:"" }}">
+  </div>
+  <div class="field">
+    <label for="id_text">Predstavka</label>
+    {{ form.text.errors }}
+    <textarea name="text" id="id_text" rows="30">{{ form.text.value|default:"" }}</textarea>
+  </div>
+  <div class="copy"><button type="button" class="button secondary" id="copy-letter">Kopiraj tekst</button> <span role="status"></span></div>
+
+  {% with photos=form.photos.field.queryset %}
+  {% if photos %}
+  <h2>4. Fotografije</h2>
+  <p>Označene se šalju uz imejl. Proverite da se na njima ne vide ljudi.</p>
+  {{ form.photos.errors }}
+  <ul class="photos">
+    {% for option in form.photos %}
+    <li>
+      <label for="{{ option.id_for_label }}"><img src="{% url 'admin:reports_photo' option.data.value.value %}" alt="">{{ option.tag }} Fotografija {{ forloop.counter }}</label>
+      <a href="{% url 'admin:reports_photo' option.data.value.value %}" download>Preuzmi</a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  <h2>{% if photos %}5{% else %}4{% endif %}. Slanje</h2>
+  {% endwith %}
+  <div class="field">
+    <label for="id_reply_to">Adresa za odgovor</label>
+    <p class="help">Na nju stižu odgovor inspekcije i proba. Ako je promenite, promenite je i u tekstu. Pošiljalac je uvek {{ sender }}.</p>
+    {{ form.reply_to.errors }}
+    <input type="email" name="reply_to" id="id_reply_to" maxlength="254" value="{{ form.reply_to.value|default:"" }}">
+  </div>
+  {% if debug_sending %}
+  <p class="notice"><strong>Lokalna verzija:</strong> {% if has_key %}proba se stvarno šalje na adresu za odgovor. Predstavka se ne šalje inspekciji, nego se čuva{% else %}ništa se ne šalje, imejlovi se čuvaju{% endif %} u folderu backend/media/emails.</p>
+  {% elif not can_send %}
+  <p class="notice"><strong>Slanje još nije podešeno.</strong> Na serveru nedostaje ključ za Resend. Nacrt može da se sačuva, a tekst da se kopira.</p>
+  {% endif %}
+  <div class="submit-row">
+    {% if can_send %}<button type="button" class="button" id="send">Pošalji predstavku</button>{% endif %}
+    <button type="submit" class="button secondary" name="_save">Sačuvaj nacrt</button>
+    {% if can_send %}<button type="submit" class="button secondary" name="_trial">Pošalji probu sebi</button>{% endif %}
+    <a href="{% url 'admin:reports_petition_delete' original.pk %}" class="deletelink" role="button">Obriši nacrt</a>
+  </div>
+
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <h2 id="confirm-title">Poslati predstavku?</h2>
+    <dl>
+      <div><dt>Prijave</dt><dd>{{ original.reports.count }}</dd></div>
+      <div><dt>Kome</dt><dd id="confirm-emails"></dd></div>
+      <div><dt>Naslov</dt><dd id="confirm-subject"></dd></div>
+      <div><dt>Fotografije</dt><dd id="confirm-photos"></dd></div>
+      <div><dt>Odgovor stiže na</dt><dd id="confirm-reply"></dd></div>
+    </dl>
+    <p>Poslata predstavka ne može da se opozove ni da se menja.</p>
+    <div class="submit-row">
+      <button type="submit" class="button" name="_send">Pošalji</button>
+      <button type="button" class="button secondary" id="cancel">Odustani</button>
+    </div>
+  </dialog>
+</form>
+{% endwith %}
+{% endif %}
+</div>
+{% endblock %}
