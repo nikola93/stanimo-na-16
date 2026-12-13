@@ -92,6 +92,7 @@ def describe_message(message):
         "address": message.address,
         "is_from_recipient": message.is_from_recipient,
         "answers": message.answers_id,
+        "answer_requested": message.is_answer_awaited,
         "created_at": message.created_at,
         "subject": message.subject,
         "text": message.text,
@@ -111,7 +112,7 @@ class OverviewView(AssistantView):
     def get(self, request):
         reports = Report.objects.filter(status__in=OPEN).order_by("created_at").prefetch_related("petitions", "photos")
         petitions = Petition.objects.prefetch_related("reports")
-        messages = Message.objects.select_related("petition").prefetch_related("attachments")
+        messages = Message.objects.select_related("petition").prefetch_related("attachments", "drafts")
         return Response(
             {
                 "open_report_count": reports.count(),
@@ -203,6 +204,9 @@ class AnswerCreateView(AssistantView):
             answer.text = serializer.validated_data["text"]
             answer.automatic = True
             answer.save()
+        # Done, so that if a person deletes the draft, they can ask for another one.
+        message.answer_requested_at = None
+        message.save()
         return Response(describe_message(answer), status=201)
 
 

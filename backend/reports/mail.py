@@ -4,12 +4,14 @@ A Cloudflare Email Worker sends every email for the address of the site here, se
 Anyone can write to that address, so nothing in an email is trusted.
 """
 
+import json
 import re
 import secrets
 from email import policy
 from email.parser import BytesParser
 from email.utils import parseaddr
 from html.parser import HTMLParser
+from urllib.request import Request, urlopen
 
 from django.conf import settings
 from django.core.files.base import ContentFile
@@ -191,6 +193,42 @@ def make_answer(message, text="", automatic=False):
         text=text,
         automatic=automatic,
     )
+
+
+def can_request_answer():
+    return settings.DEBUG or bool(settings.ASSISTANT_FIRE_URL and settings.ASSISTANT_FIRE_TOKEN)
+
+
+def request_answer(message):
+    """Starts the daily job at once, to draft an answer to this email. Raises an OSError if it does not start.
+
+    The job finds the email by answer_requested in its API, so nothing from the email is sent here.
+    https://platform.claude.com/docs/en/api/claude-code/routines-fire
+    """
+    with transaction.atomic():
+        # Locked, so that a double click does not start two jobs.
+        message = Message.objects.select_for_update().get(pk=message.pk)
+        if message.is_answer_awaited:
+            return
+        message.answer_requested_at = timezone.now()
+        message.save()
+    if settings.DEBUG:
+        # The job works with the live site, so it could not see this email.
+        return
+    request = Request(
+        settings.ASSISTANT_FIRE_URL,
+        data=json.dumps({"text": f"Draft an answer to email {message.pk}."}).encode(),
+        headers={
+            "Authorization": f"Bearer {settings.ASSISTANT_FIRE_TOKEN}",
+            "Content-Type": "application/json",
+            "anthropic-version": "2026-10-21",
+        },
+    )
+    try:
+        urlopen(request, timeout=20).close()
+    except OSError:
+        Message.objects.filter(pk=message.pk).update(answer_requested_at=None)
+        raise
 
 
 def send_answer(message, user):

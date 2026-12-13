@@ -35,11 +35,26 @@
   {% endif %}
   {% if email.incoming %}
   <div class="submit-row">
-    {% if email.address and not email.draft_answer %}
+    {% if email.is_answer_awaited %}
+    {% if debug_sending %}
+    <p role="status" data-awaited><strong>Lokalna verzija: Claude se ne pokreće</strong>, jer radi samo sa pravim sajtom. Nacrt ovde neće stići sam.</p>
+    {% else %}
+    <p role="status" data-awaited><strong>Claude piše odgovor.</strong> Obično traje nekoliko minuta. Stranica se sama osvežava, a možete i da je zatvorite.</p>
+    {% endif %}
+    {% elif email.address %}
+    {% if email.answer_requested_at and not email.has_answer %}<p><strong>Claude nije napravio nacrt na vreme.</strong> Pokušajte ponovo ili napišite odgovor sami.</p>{% endif %}
+    {% if can_request_answer and petition and not email.has_answer %}
+    <form method="post" action="{% url 'admin:reports_message_request_answer' email.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="button">Kreiraj odgovor</button>
+    </form>
+    {% endif %}
+    {% if not email.draft_answer %}
     <form method="post" action="{% url 'admin:reports_message_answer' email.pk %}">
       {% csrf_token %}
-      <button type="submit" class="button">Odgovori</button>
+      <button type="submit" class="button{% if can_request_answer and petition and not email.has_answer %} secondary{% endif %}">Odgovori</button>
     </form>
+    {% endif %}
     {% endif %}
     {% if email != original or not original.incoming %}<a href="{% url 'admin:reports_message_change' email.pk %}">Promeni predstavku ili obriši poruku</a>{% endif %}
   </div>

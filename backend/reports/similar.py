@@ -20,6 +20,12 @@ COMMON_WORDS = set(
 NEAR = (0.001, 0.0014)
 
 
+def simplify(text):
+    """For comparing names: without capital letters, diacritics, Cyrillic and punctuation."""
+    # People write "đ" as "dj" or only "d".
+    return " ".join(re.findall(r"\w+", text.lower().translate(LETTERS))).replace("dj", "d")
+
+
 def words(text, ignored=()):
     return set(re.findall(r"\w+", text.lower().translate(LETTERS))) - COMMON_WORDS - set(ignored)
 

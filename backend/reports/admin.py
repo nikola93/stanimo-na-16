@@ -16,10 +16,10 @@ from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 
 from .inspections import inspection_place, inspections_for
-from .mail import conversation, make_answer, send_answer
+from .mail import can_request_answer, conversation, make_answer, request_answer, send_answer
 from .models import Issue, Message, MessageAttachment, Petition, Report, ReportPhoto
 from .petition import can_send, chosen_inspections, make_petition, send_petition, send_trial, write_petition
-from .similar import similar_reports
+from .similar import similar_reports, simplify
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +53,37 @@ class CaseFilter(admin.RelatedOnlyFieldListFilter):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.empty_value_display = "Bez slučaja"
+
+
+class MunicipalityFilter(admin.SimpleListFilter):
+    """Not among the filters, but a field next to the search, see templates/admin/search_form.html.
+
+    Finds "čačak" when "cacak" is written, and all parts of Belgrade for "beograd".
+    """
+
+    title = "opština"
+    parameter_name = "municipality"
+    field = "municipality"
+
+    def lookups(self, request, model_admin):
+        # Only municipalities that have something in the list.
+        places = model_admin.model.objects.exclude(**{f"{self.field}__isnull": True})
+        return [(name, name) for name in places.order_by(self.field).values_list(self.field, flat=True).distinct()]
+
+    def queryset(self, request, queryset):
+        written = simplify(self.value() or "")
+        if not written:
+            return queryset
+        names = {name: simplify(name) for name, _ in self.lookup_choices}
+        # "Bor" is not also "Sombor", and "Novi" is every place that has a word with that beginning.
+        found = [name for name, simple in names.items() if simple == written] or [
+            name for name, simple in names.items() if f" {written}" in f" {simple}"
+        ]
+        return queryset.filter(**{f"{self.field}__in": found})
+
+
+class MessageMunicipalityFilter(MunicipalityFilter):
+    field = "petition__municipality"
 
 
 class PetitionFilter(admin.SimpleListFilter):
@@ -175,8 +206,7 @@ class ReportAdmin(admin.ModelAdmin):
         "status",
         ("case", CaseFilter),
         PetitionFilter,
-        # Only municipalities that have reports, instead of all of them.
-        ("municipality", admin.AllValuesFieldListFilter),
+        MunicipalityFilter,
         "building_type",
         IssueFilter,
     ]
@@ -388,7 +418,7 @@ class PetitionAdmin(admin.ModelAdmin):
 
     form = PetitionForm
     list_display = ["building", "state", "inspection_names", "report_links", "case_links", "created_at"]
-    list_filter = [SentFilter]
+    list_filter = [MunicipalityFilter, SentFilter]
     show_facets = admin.ShowFacets.ALWAYS
     search_fields = ["building", "reports__reference", "subject", "text", "sent_to"]
 
@@ -436,6 +466,7 @@ class PetitionAdmin(admin.ModelAdmin):
             "has_key": bool(settings.RESEND_API_KEY),
             "guide_url": f"{settings.SITE_URL.rstrip('/')}/kome-se-prijavljuje#nadleznost",
             "sender": settings.PETITION_SENDER,
+            "can_request_answer": can_request_answer(),
         }
         petition = self.get_queryset(request).filter(pk=unquote(object_id), sent_at__isnull=False).first()
         if petition:
@@ -515,7 +546,7 @@ class MessageAdmin(admin.ModelAdmin):
     """Emails from the inspections, and the answers to them."""
 
     list_display = ["subject_or_none", "state", "address", "petition_link", "created_at"]
-    list_filter = [MessageFilter]
+    list_filter = [MessageMunicipalityFilter, MessageFilter]
     list_select_related = ["petition"]
     show_facets = admin.ShowFacets.ALWAYS
     search_fields = ["subject", "address", "name", "text", "petition__building"]
@@ -572,6 +603,7 @@ class MessageAdmin(admin.ModelAdmin):
             "can_send": can_send(),
             "debug_sending": settings.DEBUG,
             "sender": settings.PETITION_SENDER,
+            "can_request_answer": can_request_answer(),
         }
         message = self.get_queryset(request).filter(pk=unquote(object_id)).first()
         if message:
@@ -599,12 +631,17 @@ class MessageAdmin(admin.ModelAdmin):
         answer_url = path(
             "<int:pk>/answer/", self.admin_site.admin_view(self.answer_view), name="reports_message_answer"
         )
+        request_url = path(
+            "<int:pk>/request-answer/",
+            self.admin_site.admin_view(self.request_answer_view),
+            name="reports_message_request_answer",
+        )
         attachment_url = path(
             "attachment/<int:pk>/",
             self.admin_site.admin_view(self.attachment_view),
             name="reports_message_attachment",
         )
-        return [answer_url, attachment_url, *super().get_urls()]
+        return [answer_url, request_url, attachment_url, *super().get_urls()]
 
     def answer_view(self, request, pk):
         """Opens the draft of an answer to a received email, and makes it first if there is none."""
@@ -617,6 +654,26 @@ class MessageAdmin(admin.ModelAdmin):
                 raise PermissionDenied
             answer = message.draft_answer() or make_answer(message)
         return redirect("admin:reports_message_change", answer.pk)
+
+    def request_answer_view(self, request, pk):
+        """Asks the assistant to draft an answer. It appears later, so the page shows that it is being written."""
+        if request.method != "POST":
+            return HttpResponseNotAllowed(["POST"])
+        message = get_object_or_404(Message, pk=pk, incoming=True, petition__isnull=False)
+        if not self.has_change_permission(request, message):
+            raise PermissionDenied
+        here = redirect("admin:reports_message_change", message.pk)
+        if not can_request_answer() or message.has_answer:
+            return here
+        try:
+            request_answer(message)
+        except OSError as error:
+            logger.exception("The assistant was not started for message %s", message.pk)
+            messages.error(
+                request,
+                f"Claude trenutno ne može da se pokrene. Pokušajte kasnije ili napišite odgovor sami. Greška: {error}",
+            )
+        return here
 
     def attachment_view(self, request, pk):
         if not self.has_view_permission(request):

@@ -1,0 +1,25 @@
+{# Django's own template, with the municipality as a field of its own, see MunicipalityFilter in reports/admin.py. #}
+{% load i18n %}
+{% if cl.search_fields %}
+<div id="toolbar">
+<h2 id="changelist-search-form" class="visually-hidden">{% blocktranslate with name=cl.opts.verbose_name_plural %}Search {{ name }}{% endblocktranslate %}</h2>
+<form id="changelist-search" method="get" role="search" aria-labelledby="changelist-search-form">
+<div>
+{% for spec in cl.filter_specs %}
+{% if spec.parameter_name == "municipality" %}
+<input type="text" name="municipality" value="{{ spec.value|default:"" }}" id="municipality-search" list="municipalities" autocomplete="off" placeholder="Opština ili grad" aria-label="Opština ili grad">
+<datalist id="municipalities">{% for value, label in spec.lookup_choices %}<option value="{{ label }}">{% endfor %}</datalist>
+{% endif %}
+{% endfor %}
+<input type="text" name="{{ search_var }}" value="{{ cl.query }}" id="searchbar" placeholder="Tekst" aria-label="Tekst">
+<input type="submit" value="{% translate 'Search' %}">
+{% if cl.query or cl.params.municipality %}
+<span class="small quiet">{% blocktranslate count counter=cl.result_count %}{{ counter }} result{% plural %}{{ counter }} results{% endblocktranslate %} (<a href="?">{% blocktranslate with full_result_count=cl.full_result_count %}{{ full_result_count }} total{% endblocktranslate %}</a>)</span>
+{% endif %}
+{% for name, value in cl.params.items %}
+{% if name != search_var and name != "municipality" %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}
+{% endfor %}
+</div>
+</form>
+</div>
+{% endif %}

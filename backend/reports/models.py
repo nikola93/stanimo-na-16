@@ -1,5 +1,6 @@
 import secrets
 import uuid
+from datetime import timedelta
 from decimal import Decimal
 
 from django.conf import settings
@@ -15,6 +16,10 @@ from .municipalities import MUNICIPALITIES
 
 # Without 0/O and 1/I/L, so a reference can be read out or copied by hand.
 REFERENCE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+
+
+# The job in the cloud usually needs a few minutes.
+ANSWER_WAIT = timedelta(minutes=15)
 
 
 def generate_reference():
@@ -215,6 +220,8 @@ class Message(models.Model):
     text = models.TextField("tekst")
     message_id = models.CharField(max_length=995, blank=True, editable=False)
     created_at = models.DateTimeField("stigla ili napravljena", auto_now_add=True)
+    # When a person asked the assistant to write an answer to this email.
+    answer_requested_at = models.DateTimeField(null=True, editable=False)
     # The same as in Petition.
     automatic = models.BooleanField("automatski nacrt", default=False, editable=False)
     sent_at = models.DateTimeField("poslata", null=True, editable=False)
@@ -250,6 +257,17 @@ class Message(models.Model):
 
     def draft_answer(self):
         return self.drafts.filter(sent_at=None).first()
+
+    @property
+    def has_answer(self):
+        """Not counting an empty draft, which somebody opened and left."""
+        return any(answer.text or answer.sent_at for answer in self.drafts.all())
+
+    @property
+    def is_answer_awaited(self):
+        """Whether the assistant is still writing. After a while a person can ask again."""
+        requested = self.answer_requested_at
+        return bool(requested) and timezone.now() - requested < ANSWER_WAIT and not self.has_answer
 
     @property
     def is_from_recipient(self):

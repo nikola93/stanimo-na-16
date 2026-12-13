@@ -5,6 +5,7 @@ from email.message import EmailMessage
 from io import BytesIO
 from smtplib import SMTPDataError
 from unittest.mock import patch
+from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
 
 from django.contrib.auth import get_user_model
@@ -836,6 +837,7 @@ class MailTests(TestCase):
         received = Message.objects.get()
         self.client.post(reverse("admin:reports_message_answer", args=[received.pk]))
         answer = Message.objects.get(incoming=False)
+        Message.objects.filter(pk=received.pk).update(answer_requested_at=timezone.now())
 
         def draft():
             return self.client.post(
@@ -848,11 +850,67 @@ class MailTests(TestCase):
         self.assertEqual(draft(), 201)
         answer.refresh_from_db()
         self.assertEqual((answer.text, answer.state), ("Hvala.", "Automatski nacrt"))
+        received.refresh_from_db()
+        self.assertIsNone(received.answer_requested_at)
 
         Message.objects.filter(pk=answer.pk).update(text="Moj tekst.", automatic=False)
         self.assertEqual(draft(), 409)
         answer.refresh_from_db()
         self.assertEqual(answer.text, "Moj tekst.")
+
+    @override_settings(ASSISTANT_FIRE_URL="https://example.com/fire", ASSISTANT_FIRE_TOKEN="fire-token")
+    @patch("reports.mail.urlopen")
+    def test_button_starts_the_assistant_once(self, urlopen):
+        self.receive(text="Tajni tekst.")
+        received = Message.objects.get()
+        # An empty draft that somebody left does not count as an answer.
+        self.client.post(reverse("admin:reports_message_answer", args=[received.pk]))
+        page = reverse("admin:reports_message_change", args=[received.pk])
+        url = reverse("admin:reports_message_request_answer", args=[received.pk])
+        self.assertContains(self.client.get(page), "Kreiraj odgovor")
+
+        for _ in range(2):
+            self.assertRedirects(self.client.post(url), page)
+
+        [call] = urlopen.call_args_list
+        request = call.args[0]
+        self.assertEqual(request.get_header("Authorization"), "Bearer fire-token")
+        self.assertEqual(json.loads(request.data), {"text": f"Draft an answer to email {received.pk}."})
+        self.assertContains(self.client.get(page), "Claude piše odgovor")
+        with override_settings(ASSISTANT_KEY="secret-key"):
+            overview = self.client.get(reverse("assistant"), headers={"Authorization": "Bearer secret-key"})
+        requested = [listed["id"] for listed in overview.json()["messages"] if listed["answer_requested"]]
+        self.assertEqual(requested, [received.pk])
+
+        Message.objects.update(answer_requested_at=timezone.now() - timedelta(hours=1))
+        response = self.client.get(page)
+        self.assertContains(response, "Claude nije napravio nacrt na vreme")
+        self.assertContains(response, "Kreiraj odgovor")
+
+    @override_settings(ASSISTANT_FIRE_URL="https://example.com/fire", ASSISTANT_FIRE_TOKEN="fire-token")
+    @patch("reports.mail.urlopen", side_effect=URLError("no network"))
+    def test_button_works_again_when_the_assistant_does_not_start(self, _urlopen):
+        self.receive()
+        received = Message.objects.get()
+
+        with self.assertLogs("reports.admin", "ERROR"):
+            response = self.client.post(
+                reverse("admin:reports_message_request_answer", args=[received.pk]), follow=True
+            )
+
+        self.assertContains(response, "Claude trenutno ne može da se pokrene")
+        self.assertContains(response, "Kreiraj odgovor")
+
+    @patch("reports.mail.urlopen")
+    def test_no_button_without_the_settings(self, urlopen):
+        self.receive()
+        received = Message.objects.get()
+        page = reverse("admin:reports_message_change", args=[received.pk])
+        self.assertNotContains(self.client.get(page), "Kreiraj odgovor")
+
+        self.client.post(reverse("admin:reports_message_request_answer", args=[received.pk]))
+
+        urlopen.assert_not_called()
 
     def test_conversation_is_shown_from_the_oldest_to_the_newest(self):
         self.receive(text="Prva poruka.")
@@ -910,6 +968,60 @@ class MailTests(TestCase):
         self.client.post(page, {"subject": "Re", "text": "Pregledano.", "_save": ""})
         self.assertEqual(self.client.patch(url, {"text": "Opet."}, **options).status_code, 409)
         self.assertEqual(mail.outbox, [])
+
+
+class MunicipalitySearchTests(TestCase):
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_superuser("admin"))
+        self.reports = {}
+        for name in ("Bor", "Sombor", "Novi Sad", "Novi Bečej", "Aranđelovac", "Beograd: Zemun", "Beograd: Čukarica"):
+            self.reports[name] = Report.objects.create(
+                building_type="school", building_name="Škola", municipality=name, address="Glavna 1", issues=["cracks"]
+            )
+
+    def found(self, model="report", **params):
+        response = self.client.get(reverse(f"admin:reports_{model}_changelist"), params)
+        self.assertEqual(response.status_code, 200)
+        return response.context["cl"].result_list
+
+    def test_finds_reports(self):
+        for written, expected in {
+            "bor": {"Bor"},
+            "novi": {"Novi Sad", "Novi Bečej"},
+            "Novi Sad": {"Novi Sad"},
+            " novi becej ": {"Novi Bečej"},
+            "arandjelovac": {"Aranđelovac"},
+            "arandelovac": {"Aranđelovac"},
+            "Аранђеловац": {"Aranđelovac"},
+            "beograd": {"Beograd: Zemun", "Beograd: Čukarica"},
+            "cukarica": {"Beograd: Čukarica"},
+            "niš": set(),
+            "": set(self.reports),
+        }.items():
+            with self.subTest(written=written):
+                found = {report.municipality for report in self.found(municipality=written)}
+                self.assertEqual(found, expected)
+
+    def test_works_with_the_text_and_filters(self):
+        Report.objects.filter(municipality="Novi Sad").update(building_name="Bolnica", status="reviewing")
+
+        self.assertEqual(len(self.found(municipality="novi", q="bolnica")), 1)
+        self.assertEqual(len(self.found(municipality="novi", status__exact="new")), 1)
+        response = self.client.get(
+            reverse("admin:reports_report_changelist"), {"municipality": "novi", "status__exact": "new"}
+        )
+        self.assertContains(response, '<input type="hidden" name="status__exact" value="new">', html=True)
+        self.assertNotContains(response, '<input type="hidden" name="municipality" value="novi">', html=True)
+
+    def test_finds_petitions_and_messages(self):
+        for name in ("Bor", "Novi Sad"):
+            petition = Petition.objects.create(municipality=name, building="Škola", text="Tekst")
+            Message.objects.create(petition=petition, incoming=True, address="a@example.com", text=name)
+        Message.objects.create(incoming=True, address="a@example.com", text="Bez predstavke")
+
+        self.assertEqual([petition.municipality for petition in self.found("petition", municipality="bor")], ["Bor"])
+        self.assertEqual([message.text for message in self.found("message", municipality="novi")], ["Novi Sad"])
+        self.assertEqual(len(self.found("message")), 3)
 
 
 class SimilarReportTests(SimpleTestCase):

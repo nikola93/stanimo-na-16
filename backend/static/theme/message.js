@@ -1,3 +1,9 @@
+// While the assistant writes an answer, see templates/admin/reports/conversation.html.
+// Not while a person writes one on the same page.
+if (document.querySelector('[data-awaited]') && !document.getElementById('answer_form')) {
+  setTimeout(() => location.reload(), 15000)
+}
+
 // Sending an answer, see templates/admin/reports/message/change_form.html. The server checks everything again.
 const form = document.getElementById('answer_form')
 

@@ -17,7 +17,8 @@
 </div>
 {% if cl.has_filters %}
 <search id="changelist-filter" aria-label="Filteri" hidden>
-  {% for spec in cl.filter_specs %}{% admin_list_filter cl spec %}{% endfor %}
+  {# The municipality is a field next to the search, see search_form.html. #}
+  {% for spec in cl.filter_specs %}{% if spec.parameter_name != "municipality" %}{% admin_list_filter cl spec %}{% endif %}{% endfor %}
 </search>
 {% endif %}
 {% endblock %}

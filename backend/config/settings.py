@@ -22,6 +22,10 @@ GEOCODER_USER_AGENT = env("GEOCODER_USER_AGENT", default="building-report-form/1
 # For the daily job that prepares petitions, see reports/assistant.py. Without it, that API refuses everything.
 ASSISTANT_KEY = env("ASSISTANT_KEY", default="")
 
+# Starts that job at once, for the button "Kreiraj odgovor", see reports/mail.py. Without them, there is no button.
+ASSISTANT_FIRE_URL = env("ASSISTANT_FIRE_URL", default="")
+ASSISTANT_FIRE_TOKEN = env("ASSISTANT_FIRE_TOKEN", default="")
+
 # For the Cloudflare worker that delivers received emails, see reports/mail.py. Without it, none are accepted.
 MAIL_KEY = env("MAIL_KEY", default="")
 
