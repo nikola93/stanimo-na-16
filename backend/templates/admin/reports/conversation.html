@@ -1,0 +1,54 @@
+{# All emails about one petition, the oldest first, see conversation() in reports/mail.py. #}
+<div class="conversation">
+{% with petition=conversation.petition %}
+{% if petition %}
+<details{% if conversation.petition_open %} open{% endif %}>
+  <summary>
+    <strong>Mi: predstavka</strong> <span>{{ petition.sent_at|date:"j.n.Y. H:i" }}</span>
+    <span class="preview">{{ petition.subject }}</span>
+  </summary>
+  <p>Kome: {{ petition.sent_to|join:", " }}<br>Naslov: {{ petition.subject }}{% if petition != original %}<br><a href="{% url 'admin:reports_petition_change' petition.pk %}">Otvori predstavku</a>{% endif %}</p>
+  <div class="letter">{{ petition.text }}</div>
+  {% if petition.photos.all %}
+  <ul class="photos">
+    {% for photo in petition.photos.all %}
+    <li><a href="{% url 'admin:reports_photo' photo.pk %}" target="_blank"><img src="{% url 'admin:reports_photo' photo.pk %}" alt="Fotografija {{ forloop.counter }}"></a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</details>
+{% endif %}
+
+{% for email in conversation.emails %}
+<details{% if email == conversation.opened %} open{% endif %}{% if email.incoming %} class="received"{% endif %}>
+  <summary>
+    <strong>{% if email.incoming %}{{ email.name|default:email.address|default:"Nepoznat pošiljalac" }}{% else %}Mi{% endif %}</strong> <span>{{ email.sent_at|default:email.created_at|date:"j.n.Y. H:i" }}</span>
+    <span class="preview">{% if email.incoming and petition and not email.is_from_recipient %}<strong>Druga adresa.</strong> {% endif %}{{ email.text|truncatewords:14 }}</span>
+  </summary>
+  <p>{% if email.incoming %}Od{% else %}Kome{% endif %}: {{ email.address|default:"Adresa nije poznata" }}<br>Naslov: {{ email }}{% if email.sent_by %}<br>Poslao nalog: {{ email.sent_by }}{% endif %}</p>
+  {% if email.incoming and petition and not email.is_from_recipient %}
+  <p class="notice"><strong>Nije sa adrese kojoj je predstavka poslata.</strong> Svako može da piše na našu adresu i da navede broj predstavke. Pre odgovora proverite ko je pošiljalac.</p>
+  {% endif %}
+  <div class="letter">{{ email.text|default:"(bez teksta)" }}</div>
+  {% if email.attachments.all %}
+  <p><strong>Prilozi:</strong> {% for attachment in email.attachments.all %}<a href="{% url 'admin:reports_message_attachment' attachment.pk %}">{{ attachment.name }}</a> ({{ attachment.file.size|filesizeformat }}){% if not forloop.last %}, {% endif %}{% endfor %}<br><span class="help">Preuzmite samo priloge koje očekujete. Niko ih nije proverio na viruse.</span></p>
+  {% endif %}
+  {% if email.incoming %}
+  <div class="submit-row">
+    {% if email.address and not email.draft_answer %}
+    <form method="post" action="{% url 'admin:reports_message_answer' email.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="button">Odgovori</button>
+    </form>
+    {% endif %}
+    {% if email != original or not original.incoming %}<a href="{% url 'admin:reports_message_change' email.pk %}">Promeni predstavku ili obriši poruku</a>{% endif %}
+  </div>
+  {% endif %}
+</details>
+{% endfor %}
+
+{% for draft in conversation.drafts %}
+<p class="draft"><strong>{{ draft.state }} odgovora</strong>, još nije poslat. <a href="{% url 'admin:reports_message_change' draft.pk %}">Otvori nacrt</a></p>
+{% endfor %}
+{% endwith %}
+</div>

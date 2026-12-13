@@ -21,15 +21,10 @@
     </div>
     <div><dt>Naslov</dt><dd>{{ original.subject }}</dd></div>
   </dl>
-  <p class="letter">{{ original.text }}</p>
-  {% if original.photos.all %}
-  <h2>Priložene fotografije</h2>
-  <ul class="photos">
-    {% for photo in original.photos.all %}
-    <li><a href="{% url 'admin:reports_photo' photo.pk %}" target="_blank"><img src="{% url 'admin:reports_photo' photo.pk %}" alt="Fotografija {{ forloop.counter }}"></a></li>
-    {% endfor %}
-  </ul>
-  {% endif %}
+
+  <h2>Prepiska</h2>
+  {% include "admin/reports/conversation.html" %}
+  {% if not conversation.emails %}<p>Još nema odgovora.</p>{% endif %}
 {% else %}
 {% with form=adminform.form %}
 <form method="post" id="petition_form" novalidate>

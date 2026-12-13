@@ -1,6 +1,7 @@
 from django.urls import path
 
-from .assistant import OverviewView, PetitionChangeView, PetitionCreateView
+from .assistant import AnswerChangeView, AnswerCreateView, OverviewView, PetitionChangeView, PetitionCreateView
+from .mail import MailView
 from .views import AddressSearchView, ReportCreateView, ReportOptionsView
 
 urlpatterns = [
@@ -10,4 +11,7 @@ urlpatterns = [
     path("assistant/", OverviewView.as_view(), name="assistant"),
     path("assistant/petitions/", PetitionCreateView.as_view(), name="assistant-petitions"),
     path("assistant/petitions/<int:pk>/", PetitionChangeView.as_view(), name="assistant-petition"),
+    path("assistant/answers/", AnswerCreateView.as_view(), name="assistant-answers"),
+    path("assistant/answers/<int:pk>/", AnswerChangeView.as_view(), name="assistant-answer"),
+    path("mail/", MailView.as_view(), name="mail"),
 ]

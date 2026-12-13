@@ -119,7 +119,8 @@ def write_petition(petition, user):
     """Writes the text again from the reports. The oldest one names the building."""
     reports = list(petition.reports.order_by("created_at"))
     petition.building = reports[0].building_name
-    petition.subject = petition_subject(reports[0])
+    # The number finds the petition when the inspection answers, see find_petition() in mail.py.
+    petition.subject = f"{petition_subject(reports[0])} (predstavka {petition.pk})"
     petition.text = petition_text(reports, petition.reply_to, user)
     petition.save()
 

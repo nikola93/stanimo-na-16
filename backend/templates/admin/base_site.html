@@ -6,6 +6,8 @@
 
 {# The last styles that Django loads, so ours come after all of them. #}
 {% block responsive %}{{ block.super }}
+{# A copy of frontend/public/favicon.svg, because locally the site is on another port. #}
+<link rel="icon" type="image/svg+xml" href="{% static "theme/favicon.svg" %}">
 <link rel="stylesheet" href="{% static "theme/admin.css" %}">
 {% endblock %}
 
@@ -19,6 +21,7 @@
   {% if perms.reports.view_report %}<a href="{% url 'admin:reports_report_changelist' %}">Prijave</a>{% endif %}
   {% if perms.cases.view_case %}<a href="{% url 'admin:cases_case_changelist' %}">Slučajevi</a>{% endif %}
   {% if perms.reports.view_petition %}<a href="{% url 'admin:reports_petition_changelist' %}">Predstavke</a>{% endif %}
+  {% if perms.reports.view_message %}<a href="{% url 'admin:reports_message_changelist' %}">Poruke</a>{% endif %}
   <a href="{{ site_url }}">Sajt</a>
   <a href="{% url 'admin:password_change' %}">Lozinka</a>
   <form id="logout-form" method="post" action="{% url 'admin:logout' %}">

@@ -30,6 +30,11 @@ def photo_path(instance, filename):
     return f"reports/{uuid.uuid4().hex}.jpg"
 
 
+def attachment_path(instance, filename):
+    # The name from the email is kept only in the database. A file must never get an extension that a stranger chose.
+    return f"mail/{uuid.uuid4().hex}"
+
+
 class BuildingType(models.TextChoices):
     SCHOOL = "school", "Škola, vrtić ili fakultet"
     HEALTH = "health", "Bolnica ili dom zdravlja"
@@ -186,6 +191,89 @@ class Petition(models.Model):
         if self.sent_at:
             return f"Poslata {date_format(timezone.localtime(self.sent_at), 'j.n.Y.')}"
         return "Automatski nacrt" if self.automatic else "Nacrt"
+
+
+class Message(models.Model):
+    """An email received on the address of the site, or an answer to one, see mail.py."""
+
+    petition = models.ForeignKey(
+        Petition,
+        verbose_name="predstavka",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="messages",
+    )
+    incoming = models.BooleanField("primljena", editable=False)
+    answers = models.ForeignKey(
+        "self", verbose_name="odgovor na", null=True, on_delete=models.SET_NULL, related_name="drafts", editable=False
+    )
+    # The other side: who sent it, or who it is sent to.
+    address = models.EmailField("adresa", editable=False)
+    name = models.CharField("ime", max_length=200, blank=True, editable=False)
+    subject = models.CharField("naslov", max_length=700)
+    text = models.TextField("tekst")
+    message_id = models.CharField(max_length=995, blank=True, editable=False)
+    created_at = models.DateTimeField("stigla ili napravljena", auto_now_add=True)
+    # The same as in Petition.
+    automatic = models.BooleanField("automatski nacrt", default=False, editable=False)
+    sent_at = models.DateTimeField("poslata", null=True, editable=False)
+    sent_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="poslao nalog",
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        editable=False,
+    )
+
+    class Meta:
+        verbose_name = "poruka"
+        verbose_name_plural = "poruke"
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["message_id"], condition=~models.Q(message_id=""), name="message_received_once"
+            )
+        ]
+
+    def __str__(self):
+        return self.subject or "(bez naslova)"
+
+    @property
+    def state(self):
+        if self.incoming:
+            return "Primljena"
+        if self.sent_at:
+            return "Poslata"
+        return "Automatski nacrt" if self.automatic else "Nacrt"
+
+    def draft_answer(self):
+        return self.drafts.filter(sent_at=None).first()
+
+    @property
+    def is_from_recipient(self):
+        """Whether it comes from a domain that the petition was sent to. Anyone can write, so a person must know."""
+        domains = {address.rpartition("@")[2].lower() for address in self.petition.sent_to} if self.petition else set()
+        return self.address.rpartition("@")[2].lower() in domains
+
+
+class MessageAttachment(models.Model):
+    message = models.ForeignKey(Message, on_delete=models.CASCADE, related_name="attachments")
+    name = models.CharField("naziv", max_length=200)
+    file = models.FileField("fajl", upload_to=attachment_path)
+
+    class Meta:
+        verbose_name = "prilog"
+        verbose_name_plural = "prilozi"
+
+    def __str__(self):
+        return self.name
+
+
+@receiver(post_delete, sender=MessageAttachment)
+def delete_attachment_file(instance, **kwargs):
+    transaction.on_commit(lambda: instance.file.delete(save=False))
 
 
 @receiver(post_delete, sender=ReportPhoto)

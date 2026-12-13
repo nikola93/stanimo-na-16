@@ -1,0 +1,235 @@
+"""Replies of the inspections: receiving them, finding their petition, and answering them.
+
+A Cloudflare Email Worker sends every email for the address of the site here, see deploy/mail-worker.js.
+Anyone can write to that address, so nothing in an email is trusted.
+"""
+
+import re
+import secrets
+from email import policy
+from email.parser import BytesParser
+from email.utils import parseaddr
+from html.parser import HTMLParser
+
+from django.conf import settings
+from django.core.files.base import ContentFile
+from django.core.mail import EmailMessage
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+from rest_framework.exceptions import ParseError
+from rest_framework.parsers import BaseParser
+from rest_framework.permissions import BasePermission
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from .models import REFERENCE_ALPHABET, Message, MessageAttachment, Petition
+
+# Cloudflare accepts emails up to 25 MB. The same limit is in deploy/nginx.conf.
+MAX_MAIL_MB = 26
+MAX_TEXT = 100_000
+MAX_ATTACHMENTS = 20
+
+
+class HasMailKey(BasePermission):
+    def has_permission(self, request, view):
+        key = request.headers.get("Authorization", "").removeprefix("Bearer ")
+        return bool(settings.MAIL_KEY) and secrets.compare_digest(key.encode(), settings.MAIL_KEY.encode())
+
+
+class MailParser(BaseParser):
+    media_type = "message/rfc822"
+
+    def parse(self, stream, media_type=None, parser_context=None):
+        limit = MAX_MAIL_MB * 1024 * 1024
+        raw = stream.read(limit + 1)
+        if not raw or len(raw) > limit:
+            raise ParseError("The email is empty or too large.")
+        return raw
+
+
+class MailView(APIView):
+    """Saves a raw email. The same email again changes nothing, so the worker can repeat a request."""
+
+    permission_classes = [HasMailKey]
+    parser_classes = [MailParser]
+
+    def post(self, request):
+        message = receive(request.data)
+        return Response({"id": message.pk})
+
+
+def clean(text, length):
+    # PostgreSQL cannot store the null character.
+    return text[:length].replace("\0", "").encode(errors="replace").decode()
+
+
+def header(email, name):
+    """A header as text in one line. Broken ones in spam can make the parser fail."""
+    try:
+        return " ".join(str(email.get(name, "")).split())
+    except Exception:
+        return ""
+
+
+class HtmlText(HTMLParser):
+    """The text of an HTML email. Its own layout is never shown, because it can hide or fake things."""
+
+    HIDDEN = {"head", "style", "script"}
+    LINES = {"br", "p", "div", "tr", "li", "h1", "h2", "h3"}
+
+    def __init__(self, html):
+        super().__init__()
+        self.hidden = 0
+        self.parts = []
+        self.feed(html)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        # "</head>" can be left out.
+        self.hidden = 0 if tag == "body" else self.hidden + (tag in self.HIDDEN)
+        if tag in self.LINES:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        self.hidden = max(0, self.hidden - (tag in self.HIDDEN))
+
+    def handle_data(self, data):
+        if not self.hidden:
+            # Line breaks in HTML are only spaces.
+            self.parts.append(re.sub(r"\s+", " ", data))
+
+
+def content(part):
+    try:
+        text = part.get_content()
+    except (LookupError, UnicodeError):  # An unknown or wrong character set.
+        text = (part.get_payload(decode=True) or b"").decode(errors="replace")
+    if part.get_content_type() == "text/html":
+        text = "".join(HtmlText(text[: 5 * MAX_TEXT]).parts)
+    lines = []
+    for line in text[: 2 * MAX_TEXT].splitlines():
+        line = line.strip("\r\xa0 \t")
+        # At most one empty line in a row.
+        if line or (lines and lines[-1]):
+            lines.append(line)
+    return "\n".join(lines).strip()
+
+
+def leaves(part):
+    if part.get_content_maintype() == "multipart" and part.is_multipart():
+        for child in part.iter_parts():
+            yield from leaves(child)
+    else:
+        yield part
+
+
+def attachments(email, body):
+    for part in leaves(email):
+        is_email = part.get_content_type() == "message/rfc822"
+        if part is body or not (is_email or part.get_filename() or part.get_content_disposition() == "attachment"):
+            continue
+        data = part.get_payload(0).as_bytes() if is_email else part.get_payload(decode=True)
+        name = part.get_filename() or ("poruka.eml" if is_email else "prilog")
+        # Only the name, without folders.
+        yield re.split(r"[\\/]", name)[-1], data or b""
+
+
+def find_petition(subject, text, address):
+    """The petition that an email answers, by its number in the subject, the numbers of reports, or the sender."""
+    sent = Petition.objects.filter(sent_at__isnull=False)
+    if number := re.search(r"\(predstavka (\d{1,9})\)", subject, re.IGNORECASE):
+        if petition := sent.filter(pk=int(number[1])).first():
+            return petition
+    references = set(re.findall(rf"\b[{REFERENCE_ALPHABET}]{{8}}\b", f"{subject}\n{text}"))
+    for found in (sent.filter(reports__reference__in=references), sent.filter(sent_to__contains=[address])):
+        petitions = list(found.distinct()[:2])
+        # With more than one, a person decides.
+        if len(petitions) == 1:
+            return petitions[0]
+    return None
+
+
+def receive(raw):
+    email = BytesParser(policy=policy.default).parsebytes(raw)
+    message_id = clean(header(email, "Message-ID"), 995)
+    if message_id and (known := Message.objects.filter(message_id=message_id).first()):
+        return known
+
+    name, address = parseaddr(header(email, "From"))
+    subject = clean(header(email, "Subject"), 700)
+    body = email.get_body(("plain", "html"))
+    text = clean(content(body), MAX_TEXT) if body else ""
+    address = clean(address.lower(), 254)
+    with transaction.atomic():
+        message = Message.objects.create(
+            incoming=True,
+            petition=find_petition(subject, text, address),
+            address=address,
+            name=clean(name, 200),
+            subject=subject,
+            text=text,
+            message_id=message_id,
+        )
+        for _, (file_name, data) in zip(range(MAX_ATTACHMENTS), attachments(email, body)):
+            MessageAttachment.objects.create(
+                message=message, name=clean(file_name, 200), file=ContentFile(data, name="attachment")
+            )
+    return message
+
+
+def make_answer(message, text="", automatic=False):
+    """A draft of an answer to a received email."""
+    subject = message.subject if re.match(r"(?i)re:", message.subject) else f"Re: {message.subject}"
+    return Message.objects.create(
+        incoming=False,
+        petition=message.petition,
+        answers=message,
+        address=message.address,
+        name=message.name,
+        subject=subject[:700],
+        text=text,
+        automatic=automatic,
+    )
+
+
+def send_answer(message, user):
+    """Sends a draft and records it. Raises an error if it is not accepted."""
+    # See send_petition().
+    headers = {"Resend-Idempotency-Key": f"message-{message.pk}-{message.created_at:%Y%m%d%H%M%S}"}
+    if message.answers and message.answers.message_id:
+        # Puts both emails into one conversation.
+        headers |= {"In-Reply-To": message.answers.message_id, "References": message.answers.message_id}
+    EmailMessage(
+        subject=message.subject,
+        body=message.text,
+        from_email=settings.PETITION_SENDER,
+        to=[message.address],
+        headers=headers,
+    ).send()
+    message.sent_at = timezone.now()
+    message.sent_by = user
+    message.save()
+
+
+def conversation(petition=None, message=None):
+    """The petition and all its emails, the oldest first. The current one is open, or else the last one."""
+    if petition:
+        emails = petition.messages.all()
+    else:
+        first = message.answers or message
+        emails = Message.objects.filter(Q(pk=first.pk) | Q(answers=first))
+    emails = emails.select_related("petition").prefetch_related("attachments", "drafts")
+    emails = sorted(emails, key=lambda email: email.sent_at or email.created_at)
+    finished = [email for email in emails if email.incoming or email.sent_at]
+    # What a draft answers is open above it.
+    opened = message and (message if message in finished else message.answers)
+    if not opened and finished:
+        opened = finished[-1]
+    return {
+        "petition": petition,
+        "petition_open": not opened,
+        "emails": finished,
+        "opened": opened,
+        "drafts": [email for email in emails if email not in finished and email != message],
+    }

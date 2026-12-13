@@ -1,6 +1,6 @@
-"""The API for the daily job, in which an AI assistant prepares petitions that a person checks and sends.
+"""The API for the daily job, in which an AI assistant prepares petitions and answers that a person checks and sends.
 
-Anyone can write a report, so its text may try to give the assistant orders. That is why this API
+Anyone can write a report or an email, so its text may try to give the assistant orders. That is why this API
 can only read and prepare drafts. Never add sending, deleting or changing of reports here.
 """
 
@@ -17,13 +17,16 @@ from rest_framework.views import APIView
 from cases.models import Case
 
 from .inspections import inspection_place, inspections_for
-from .models import Issue, Petition, Report
+from .mail import make_answer
+from .models import Issue, Message, Petition, Report
 from .petition import make_petition
 from .similar import similar_reports
 
 OPEN = [Report.Status.NEW, Report.Status.REVIEWING]
 # The oldest ones first. The rest wait for the next day.
 MAX_REPORTS = 100
+# The newest ones.
+MAX_MESSAGES = 100
 
 
 class HasAssistantKey(BasePermission):
@@ -81,9 +84,25 @@ def describe_petition(petition):
     return data
 
 
-def can_be_changed(petition):
+def describe_message(message):
+    return {
+        "id": message.pk,
+        "petition": message.petition_id,
+        "state": message.state,
+        "address": message.address,
+        "is_from_recipient": message.is_from_recipient,
+        "answers": message.answers_id,
+        "created_at": message.created_at,
+        "subject": message.subject,
+        "text": message.text,
+        "attachments": [attachment.name for attachment in message.attachments.all()],
+        "can_be_changed": can_be_changed(message),
+    }
+
+
+def can_be_changed(draft):
     """Only its own drafts, until a person saves them."""
-    return petition.automatic and not petition.sent_at
+    return draft.automatic and not draft.sent_at
 
 
 class OverviewView(AssistantView):
@@ -92,12 +111,14 @@ class OverviewView(AssistantView):
     def get(self, request):
         reports = Report.objects.filter(status__in=OPEN).order_by("created_at").prefetch_related("petitions", "photos")
         petitions = Petition.objects.prefetch_related("reports")
+        messages = Message.objects.select_related("petition").prefetch_related("attachments")
         return Response(
             {
                 "open_report_count": reports.count(),
                 "reports": [describe_report(report) for report in reports[:MAX_REPORTS]],
                 "cases": list(Case.objects.values("id", "title", "place", "summary")),
                 "petitions": [describe_petition(petition) for petition in petitions],
+                "messages": [describe_message(message) for message in messages[:MAX_MESSAGES]],
             }
         )
 
@@ -160,3 +181,44 @@ class PetitionChangeView(AssistantView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(describe_petition(petition))
+
+
+class AnswerCreateView(AssistantView):
+    """Drafts an answer to a received email. It always goes to the address that sent the email."""
+
+    @transaction.atomic
+    def post(self, request):
+        serializer = AnswerSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        # Locked, so that the same email does not get two drafts.
+        incoming = Message.objects.select_for_update().filter(incoming=True, petition__isnull=False)
+        message = get_object_or_404(incoming, pk=serializer.validated_data["message"])
+        answer = message.drafts.select_for_update().first()
+        if not answer:
+            answer = make_answer(message, serializer.validated_data["text"], automatic=True)
+        elif answer.text or answer.sent_at:
+            return Response({"detail": "This email already has an answer."}, status=409)
+        else:
+            # Somebody has opened an answer, but has not written anything.
+            answer.text = serializer.validated_data["text"]
+            answer.automatic = True
+            answer.save()
+        return Response(describe_message(answer), status=201)
+
+
+class AnswerSerializer(serializers.Serializer):
+    message = serializers.IntegerField()
+    text = serializers.CharField(max_length=20000)
+
+
+class AnswerChangeView(AssistantView):
+    @transaction.atomic
+    def patch(self, request, pk):
+        answer = get_object_or_404(Message.objects.select_for_update(), pk=pk, incoming=False)
+        if not can_be_changed(answer):
+            return Response({"detail": "A person has already saved or sent this answer."}, status=409)
+        serializer = AnswerSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        answer.text = serializer.validated_data.get("text", answer.text)
+        answer.save()
+        return Response(describe_message(answer))

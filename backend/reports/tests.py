@@ -1,6 +1,7 @@
 import json
 from datetime import timedelta
 from decimal import Decimal
+from email.message import EmailMessage
 from io import BytesIO
 from smtplib import SMTPDataError
 from unittest.mock import patch
@@ -18,7 +19,7 @@ from PIL import ExifTags, Image
 from cases.models import Case
 
 from .inspections import CONTACTS, EMAIL_NOTES, NO_EMAIL, inspections_for
-from .models import Petition, Report, ReportPhoto
+from .models import Message, Petition, Report, ReportPhoto
 from .municipalities import MUNICIPALITIES
 from .petition import describe_building
 from .serializers import MAX_PHOTOS
@@ -684,6 +685,231 @@ class AssistantApiTests(TestCase):
             (sent["text"], sent["reports"], sent["sent_to"]), ("Poslat tekst", [report.reference], ["a@example.com"])
         )
         self.assertEqual(self.change(petition.pk, text="Drugi tekst").status_code, 409)
+
+
+@override_settings(
+    MAIL_KEY="mail-key",
+    STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    },
+)
+class MailTests(TestCase):
+    def setUp(self):
+        self.report = Report.objects.create(
+            building_type="school",
+            building_name="Osnovna škola Primer",
+            municipality="Novi Sad",
+            address="Glavna 1",
+            issues=["cracks"],
+            description="Pukotina.",
+        )
+        self.petition = self.make_petition(self.report)
+        self.client.force_login(get_user_model().objects.create_superuser("admin"))
+
+    def make_petition(self, *reports):
+        petition = Petition.objects.create(
+            municipality="Novi Sad", building="Škola", sent_at=timezone.now(), sent_to=["inspekcija@novisad.example"]
+        )
+        petition.reports.set(reports)
+        return petition
+
+    def receive(self, key="mail-key", sender="Inspekcija <inspekcija@novisad.example>", attach=(), html="", **headers):
+        email = EmailMessage()
+        email["From"] = sender
+        email["Subject"] = headers.pop("subject", "Re: Predstavka")
+        email["Message-ID"] = headers.pop("message_id", "<1@novisad.example>")
+        email.set_content(headers.pop("text", "Izlazimo na teren."))
+        if html:
+            email.set_content(html, subtype="html")
+        for name, data in attach:
+            email.add_attachment(data, maintype="text", subtype="html", filename=name)
+        return self.client.generic(
+            "POST",
+            reverse("mail"),
+            email.as_bytes(),
+            content_type="message/rfc822",
+            headers={"Authorization": f"Bearer {key}"},
+        )
+
+    def test_needs_the_key(self):
+        for key, setting in (("", "mail-key"), ("wrong", "mail-key"), ("", "")):
+            with self.subTest(key=key), override_settings(MAIL_KEY=setting):
+                self.assertEqual(self.receive(key=key).status_code, 403)
+        self.assertFalse(Message.objects.exists())
+
+    def test_saves_the_email_once(self):
+        self.assertEqual(self.receive().status_code, 200)
+        self.assertEqual(self.receive().status_code, 200)
+
+        message = Message.objects.get()
+        self.assertEqual((message.address, message.name), ("inspekcija@novisad.example", "Inspekcija"))
+        self.assertEqual((message.text, message.petition), ("Izlazimo na teren.", self.petition))
+        self.assertTrue(message.is_from_recipient)
+
+    def test_finds_the_petition(self):
+        other = self.make_petition()
+        unknown = "Pisarnica <pisarnica@drugi.example>"
+        cases = [
+            ({"subject": f"Re: Škola (predstavka {other.pk})"}, other),
+            ({"sender": unknown, "text": f"Po prijavi {self.report.reference}."}, self.petition),
+            # Two petitions went to this address, so a person decides.
+            ({}, None),
+            ({"sender": unknown}, None),
+            ({"sender": unknown, "subject": "(predstavka 999999999)"}, None),
+        ]
+        for number, (email, petition) in enumerate(cases):
+            with self.subTest(email=email):
+                self.receive(message_id=f"<{number}@example>", **email)
+                message = Message.objects.get(message_id=f"<{number}@example>")
+                self.assertEqual(message.petition, petition)
+        self.assertFalse(Message.objects.get(message_id="<1@example>").is_from_recipient)
+
+    def test_shows_html_as_text(self):
+        self.receive(
+            html="<head><title>A</title><style>p{}</style><body><p>Prvi &amp;\n drugi</p><p>Treći<script>x</script>"
+        )
+
+        self.assertEqual(Message.objects.get().text, "Prvi & drugi\nTreći")
+
+    def test_survives_broken_emails(self):
+        for raw in (
+            b"x",
+            b"From: \xff\xfe <\nSubject: =?bad?q?\x00?=\n\n\x00\xff",
+            b"Content-Type: text/plain; charset=none\n\na",
+        ):
+            with self.subTest(raw=raw):
+                response = self.client.generic(
+                    "POST",
+                    reverse("mail"),
+                    raw,
+                    content_type="message/rfc822",
+                    headers={"Authorization": "Bearer mail-key"},
+                )
+                self.assertEqual(response.status_code, 200)
+
+    def test_attachment_is_only_downloaded(self):
+        self.receive(attach=[("../../zapisnik.html", b"<script>alert(1)</script>")])
+        attachment = Message.objects.get().attachments.get()
+        self.assertEqual(attachment.name, "zapisnik.html")
+        self.assertNotIn(".", attachment.file.name)
+        url = reverse("admin:reports_message_attachment", args=[attachment.pk])
+
+        response = self.client.get(url)
+        self.client.logout()
+
+        self.assertEqual(response["Content-Type"], "application/octet-stream")
+        self.assertTrue(response["Content-Disposition"].startswith("attachment"))
+        self.assertEqual(self.client.get(url).status_code, 302)
+
+    def test_is_shown_with_the_petition_and_answered(self):
+        self.receive(
+            text="<b>Dopunite</b>", sender="Neko <neko@drugi.example>", subject=f"(predstavka {self.petition.pk})"
+        )
+        received = Message.objects.get()
+        page = self.client.get(reverse("admin:reports_petition_change", args=[self.petition.pk]))
+        self.assertContains(page, "&lt;b&gt;Dopunite&lt;/b&gt;")
+        self.assertContains(page, "Nije sa adrese kojoj je predstavka poslata")
+        self.assertContains(self.client.get(reverse("admin:reports_message_changelist")), "neko@drugi.example")
+
+        for _ in range(2):
+            response = self.client.post(reverse("admin:reports_message_answer", args=[received.pk]))
+        answer = Message.objects.get(incoming=False)
+        url = reverse("admin:reports_message_change", args=[answer.pk])
+        self.assertRedirects(response, url)
+        self.assertContains(
+            self.client.post(url, {"subject": "Re: A", "text": "[datum]", "_send": ""}), "Dopunite delove"
+        )
+        self.assertEqual(mail.outbox, [])
+        data = {"subject": "Re: A", "text": "Dopuna.", "address": "a@example.com", "_send": ""}
+        self.assertRedirects(self.client.post(url, data), url)
+        self.assertEqual(self.client.post(url, data).status_code, 403)
+
+        [sent] = mail.outbox
+        self.assertEqual((sent.to, sent.body), (["neko@drugi.example"], "Dopuna."))
+        self.assertEqual(sent.extra_headers["In-Reply-To"], "<1@novisad.example>")
+        self.assertContains(self.client.get(url), "Dopuna.")
+
+    @override_settings(ASSISTANT_KEY="secret-key")
+    def test_assistant_fills_only_an_empty_answer(self):
+        self.receive()
+        received = Message.objects.get()
+        self.client.post(reverse("admin:reports_message_answer", args=[received.pk]))
+        answer = Message.objects.get(incoming=False)
+
+        def draft():
+            return self.client.post(
+                reverse("assistant-answers"),
+                {"message": received.pk, "text": "Hvala."},
+                headers={"Authorization": "Bearer secret-key"},
+                content_type="application/json",
+            ).status_code
+
+        self.assertEqual(draft(), 201)
+        answer.refresh_from_db()
+        self.assertEqual((answer.text, answer.state), ("Hvala.", "Automatski nacrt"))
+
+        Message.objects.filter(pk=answer.pk).update(text="Moj tekst.", automatic=False)
+        self.assertEqual(draft(), 409)
+        answer.refresh_from_db()
+        self.assertEqual(answer.text, "Moj tekst.")
+
+    def test_conversation_is_shown_from_the_oldest_to_the_newest(self):
+        self.receive(text="Prva poruka.")
+        self.receive(text="Druga poruka.", message_id="<2@novisad.example>")
+        first, second = Message.objects.order_by("pk")
+        self.client.post(reverse("admin:reports_message_answer", args=[second.pk]))
+        draft = Message.objects.get(incoming=False)
+
+        for url, opened in (
+            (reverse("admin:reports_petition_change", args=[self.petition.pk]), second),
+            (reverse("admin:reports_message_change", args=[first.pk]), first),
+            (reverse("admin:reports_message_change", args=[draft.pk]), second),
+        ):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.context["conversation"]["emails"], [first, second])
+                self.assertEqual(response.context["conversation"]["opened"], opened)
+                self.assertContains(response, "Mi: predstavka")
+                self.assertContains(response, "<details open", count=1)
+
+    def test_person_chooses_the_petition(self):
+        self.receive(sender="neko@drugi.example")
+        message = Message.objects.get()
+        self.assertIsNone(message.petition)
+        url = reverse("admin:reports_message_change", args=[message.pk])
+        self.assertContains(self.client.get(url), f"(predstavka {self.petition.pk})")
+
+        self.client.post(url, {"petition": self.petition.pk, "text": "Drugi tekst"})
+
+        message.refresh_from_db()
+        self.assertEqual((message.petition, message.text), (self.petition, "Izlazimo na teren."))
+
+    @override_settings(ASSISTANT_KEY="secret-key")
+    def test_assistant_reads_and_drafts_an_answer(self):
+        self.receive()
+        received = Message.objects.get()
+        headers = {"Authorization": "Bearer secret-key"}
+        options = {"headers": headers, "content_type": "application/json"}
+        [listed] = self.client.get(reverse("assistant"), headers=headers).json()["messages"]
+        self.assertEqual((listed["text"], listed["petition"]), ("Izlazimo na teren.", self.petition.pk))
+
+        data = {"message": received.pk, "text": "Hvala.", "address": "a@example.com"}
+        created = self.client.post(reverse("assistant-answers"), data, **options)
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(self.client.post(reverse("assistant-answers"), data, **options).status_code, 409)
+        answer = Message.objects.get(incoming=False)
+        self.assertEqual((answer.address, answer.state), ("inspekcija@novisad.example", "Automatski nacrt"))
+        url = reverse("assistant-answer", args=[answer.pk])
+        self.assertEqual(self.client.patch(url, {"text": "Hvala vam."}, **options).status_code, 200)
+        self.assertEqual(
+            self.client.patch(reverse("assistant-answer", args=[received.pk]), {}, **options).status_code, 404
+        )
+
+        page = reverse("admin:reports_message_change", args=[answer.pk])
+        self.client.post(page, {"subject": "Re", "text": "Pregledano.", "_save": ""})
+        self.assertEqual(self.client.patch(url, {"text": "Opet."}, **options).status_code, 409)
+        self.assertEqual(mail.outbox, [])
 
 
 class SimilarReportTests(SimpleTestCase):

@@ -976,6 +976,10 @@ tfoot td {
   line-height: 1.5;
 }
 
+.petition #answer_form textarea {
+  min-height: 30vh;
+}
+
 .petition .notice {
   padding: 12px 16px;
   background: var(--concrete-deep);
@@ -1010,6 +1014,55 @@ tfoot td {
   background: #fff;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+/* All emails about one petition. */
+.conversation details {
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.conversation summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 16px;
+  padding: 14px 0;
+  cursor: pointer;
+}
+
+.conversation summary .preview {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  color: var(--ink-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conversation [open] .preview {
+  display: none;
+}
+
+.conversation .received {
+  padding-left: 16px;
+  border-left: 4px solid var(--ink);
+}
+
+.conversation .submit-row {
+  margin: 0;
+  padding: 16px 0;
+}
+
+.conversation details > p {
+  margin: 0 0 16px;
+}
+
+.conversation .letter ~ p,
+.conversation .draft {
+  margin: 16px 0;
+}
+
+.petition select {
+  width: 100%;
 }
 
 .petition dialog {

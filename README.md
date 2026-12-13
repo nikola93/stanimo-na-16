@@ -95,9 +95,19 @@ One petition can hold several reports about the same building: mark them in the 
 
 With `DEBUG` on, petitions are never sent: the emails are saved in `backend/media/emails/`. With a separate key as `RESEND_API_KEY` in `.docker.env`, only the trials ("Pošalji probu sebi") are really sent, to the address for replies. Run `docker compose -f docker-compose.dev.yml up -d backend` after changing that file.
 
+### Receiving replies
+
+Cloudflare Email Routing receives the mail for the domain. A small [Email Worker](https://developers.cloudflare.com/email-routing/email-workers/), `deploy/mail-worker.js`, forwards every email to the mailbox of the project and delivers a copy to `/api/mail/` (`backend/reports/mail.py`). The backend saves it with its attachments and finds the petition that it answers: by the number of the petition in the subject, the numbers of the reports, or the address of the inspection. The admin shows it with that petition, and an answer can be written and sent from there.
+
+1. Make a key with `openssl rand -hex 32`. On the server, put it in `/etc/stanimo-na-16/backend.env` as `MAIL_KEY` and run `systemctl restart stanimo-na-16`.
+2. In Cloudflare, create a worker with the code from `deploy/mail-worker.js`. In its settings, add the secret `MAIL_KEY` with the same key, and the variable `FORWARD_TO` with the mailbox, which must be a verified destination address of Email Routing.
+3. In Email Routing, change the rule of the address so that it sends to the worker.
+
+Anyone can write to the address, so the admin warns when an email does not come from an inspection that got the petition. Attachments are only downloaded, never opened in the admin.
+
 ### Daily job
 
-A scheduled AI assistant can read open reports and prepare petitions through `/api/assistant/` (`backend/reports/assistant.py`). It can create drafts and change its own ones until a person saves them. It cannot send or delete anything, because anyone can write a report, and the text in it may try to give the assistant orders. A person checks every draft in the admin and sends it.
+A scheduled AI assistant can read open reports and received emails, and prepare petitions and answers through `/api/assistant/` (`backend/reports/assistant.py`). It can create drafts and change its own ones until a person saves them. It cannot send or delete anything, because anyone can write a report or an email, and the text in it may try to give the assistant orders. A person checks every draft in the admin and sends it.
 
 Every request needs the header `Authorization: Bearer <key>`. The key is `ASSISTANT_KEY` in `/etc/stanimo-na-16/backend.env`, at least 32 random characters, for example from `openssl rand -hex 32`. Without it, the API refuses everything. To stop the job at once, remove the key and run `systemctl restart stanimo-na-16`.
 

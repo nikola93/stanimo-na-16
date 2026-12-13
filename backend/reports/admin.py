@@ -5,6 +5,7 @@ from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.admin.actions import delete_selected
+from django.contrib.admin.utils import unquote
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Count, Exists, OuterRef
@@ -15,7 +16,8 @@ from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 
 from .inspections import inspection_place, inspections_for
-from .models import Issue, Petition, Report, ReportPhoto
+from .mail import conversation, make_answer, send_answer
+from .models import Issue, Message, MessageAttachment, Petition, Report, ReportPhoto
 from .petition import can_send, chosen_inspections, make_petition, send_petition, send_trial, write_petition
 from .similar import similar_reports
 
@@ -81,6 +83,48 @@ class SentFilter(admin.SimpleListFilter):
 
     def queryset(self, request, queryset):
         return queryset.filter(sent_at__isnull=self.value() == "no") if self.value() else queryset
+
+
+class MessageFilter(admin.SimpleListFilter):
+    title = "stanje"
+    parameter_name = "state"
+
+    def lookups(self, request, model_admin):
+        return [
+            ("received", "Primljena"),
+            ("unlinked", "Primljena, bez predstavke"),
+            ("draft", "Nacrt"),
+            ("sent", "Poslata"),
+        ]
+
+    def queryset(self, request, queryset):
+        match self.value():
+            case "received":
+                return queryset.filter(incoming=True)
+            case "unlinked":
+                return queryset.filter(incoming=True, petition=None)
+            case "draft":
+                return queryset.filter(incoming=False, sent_at=None)
+            case "sent":
+                return queryset.filter(sent_at__isnull=False)
+        return queryset
+
+
+def deliver(request, name, send, *args):
+    """Sends a saved draft, and says so if it fails."""
+    if not can_send():
+        messages.error(request, "Slanje nije podešeno. Nacrt je sačuvan.")
+        return False
+    try:
+        send(*args)
+    except OSError as error:  # Also every error of smtplib.
+        logger.exception("%s was not sent", name)
+        messages.error(
+            request,
+            f"Slanje nije uspelo, a nacrt je sačuvan. Pre novog pokušaja proverite u Resendu da imejl ipak nije otišao. Greška: {error}",
+        )
+        return False
+    return True
 
 
 def case_link(case):
@@ -393,6 +437,9 @@ class PetitionAdmin(admin.ModelAdmin):
             "guide_url": f"{settings.SITE_URL.rstrip('/')}/kome-se-prijavljuje#nadleznost",
             "sender": settings.PETITION_SENDER,
         }
+        petition = self.get_queryset(request).filter(pk=unquote(object_id), sent_at__isnull=False).first()
+        if petition:
+            context["conversation"] = conversation(petition)
         return super().change_view(request, object_id, form_url, context | (extra_context or {}))
 
     def save_model(self, request, petition, form, change):
@@ -418,10 +465,10 @@ class PetitionAdmin(admin.ModelAdmin):
                 request, f"Tekst je napravljen ponovo. Broj prijava u predstavci: {petition.reports.count()}."
             )
         elif "_trial" in request.POST:
-            if self.deliver(request, petition, send_trial, petition):
+            if deliver(request, f"Petition {petition.pk}", send_trial, petition):
                 messages.success(request, f"Proba je poslata na {petition.reply_to}. Inspekciji nije poslato ništa.")
         elif "_send" in request.POST:
-            if self.deliver(request, petition, send_petition, petition, request.user):
+            if deliver(request, f"Petition {petition.pk}", send_petition, petition, request.user):
                 messages.success(
                     request, "Predstavka je poslata, a njene prijave imaju status „Prosleđena inspekciji“."
                 )
@@ -429,17 +476,156 @@ class PetitionAdmin(admin.ModelAdmin):
             messages.success(request, "Nacrt je sačuvan.")
         return here
 
-    def deliver(self, request, petition, send, *args):
-        if not can_send():
-            messages.error(request, "Slanje nije podešeno. Nacrt je sačuvan.")
-            return False
-        try:
-            send(*args)
-        except OSError as error:  # Also every error of smtplib.
-            logger.exception("Petition %s was not sent", petition.pk)
-            messages.error(
-                request,
-                f"Slanje nije uspelo, a nacrt je sačuvan. Pre novog pokušaja proverite u Resendu da imejl ipak nije otišao. Greška: {error}",
-            )
-            return False
-        return True
+
+class ReceivedForm(forms.ModelForm):
+    """A received email is never changed. A person only chooses its petition."""
+
+    class Meta:
+        model = Message
+        fields = ["petition"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        petition = self.fields["petition"]
+        petition.queryset = Petition.objects.filter(sent_at__isnull=False).order_by("-sent_at")
+        petition.empty_label = "Nije povezana"
+        petition.label_from_instance = lambda sent: (
+            f"{sent.building}, {sent.municipality}, poslata {sent.sent_at:%d.%m.%Y.} (predstavka {sent.pk})"
+        )
+
+
+class AnswerForm(forms.ModelForm):
+    class Meta:
+        model = Message
+        fields = ["subject", "text"]
+
+    def clean_subject(self):
+        # An email header must be one line.
+        return " ".join(self.cleaned_data["subject"].split())
+
+    def clean_text(self):
+        text = self.cleaned_data["text"].replace("\r\n", "\n")
+        if "_send" in self.data and (blanks := re.findall(r"\[[^\]]+\]", text)):
+            raise ValidationError(f"Dopunite delove u uglastim zagradama: {', '.join(blanks)}")
+        return text
+
+
+@admin.register(Message)
+class MessageAdmin(admin.ModelAdmin):
+    """Emails from the inspections, and the answers to them."""
+
+    list_display = ["subject_or_none", "state", "address", "petition_link", "created_at"]
+    list_filter = [MessageFilter]
+    list_select_related = ["petition"]
+    show_facets = admin.ShowFacets.ALWAYS
+    search_fields = ["subject", "address", "name", "text", "petition__building"]
+
+    @admin.display(description="naslov", ordering="subject")
+    def subject_or_none(self, message):
+        return str(message)
+
+    @admin.display(description="stanje")
+    def state(self, message):
+        return message.state
+
+    @admin.display(description="predstavka")
+    def petition_link(self, message):
+        if not message.petition:
+            return None
+        url = reverse("admin:reports_petition_change", args=[message.petition_id])
+        return format_html('<a href="{}">{}</a>', url, message.petition)
+
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        return super().get_form(
+            request, obj, change=change, form=ReceivedForm if obj and obj.incoming else AnswerForm, **kwargs
+        )
+
+    def get_fieldsets(self, request, obj=None):
+        return [(None, {"fields": ["petition"] if obj and obj.incoming else ["subject", "text"]})]
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name == "petition":
+            # Only the list, without Django's links for adding and deleting petitions.
+            field.widget = field.widget.widget
+        return field
+
+    def get_object(self, request, object_id, from_field=None):
+        message = super().get_object(request, object_id, from_field)
+        if message and request.method == "POST":
+            # See PetitionAdmin.
+            message.refresh_from_db(from_queryset=Message.objects.select_for_update())
+        return message
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return super().has_change_permission(request, obj) and not (obj and obj.sent_at)
+
+    def changelist_view(self, request, extra_context=None):
+        return super().changelist_view(request, {"title": "Poruke", **(extra_context or {})})
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        context = {
+            "title": "Poruka",
+            "can_send": can_send(),
+            "debug_sending": settings.DEBUG,
+            "sender": settings.PETITION_SENDER,
+        }
+        message = self.get_queryset(request).filter(pk=unquote(object_id)).first()
+        if message:
+            context["conversation"] = conversation(message.petition, message)
+        return super().change_view(request, object_id, form_url, context | (extra_context or {}))
+
+    def save_model(self, request, message, form, change):
+        # From now on only people change it, not the daily job.
+        message.automatic = False
+        super().save_model(request, message, form, change)
+        if message.incoming:
+            # The drafts of answers belong to the same petition.
+            message.drafts.update(petition=message.petition)
+
+    def response_change(self, request, message):
+        here = redirect("admin:reports_message_change", message.pk)
+        if "_send" in request.POST and not message.incoming:
+            if deliver(request, f"Message {message.pk}", send_answer, message, request.user):
+                messages.success(request, "Odgovor je poslat.")
+        else:
+            messages.success(request, "Predstavka je izabrana." if message.incoming else "Nacrt je sačuvan.")
+        return here
+
+    def get_urls(self):
+        answer_url = path(
+            "<int:pk>/answer/", self.admin_site.admin_view(self.answer_view), name="reports_message_answer"
+        )
+        attachment_url = path(
+            "attachment/<int:pk>/",
+            self.admin_site.admin_view(self.attachment_view),
+            name="reports_message_attachment",
+        )
+        return [answer_url, attachment_url, *super().get_urls()]
+
+    def answer_view(self, request, pk):
+        """Opens the draft of an answer to a received email, and makes it first if there is none."""
+        if request.method != "POST":
+            return HttpResponseNotAllowed(["POST"])
+        with transaction.atomic():
+            # Locked, so that a double click does not make two drafts.
+            message = get_object_or_404(Message.objects.select_for_update(), pk=pk, incoming=True)
+            if not self.has_change_permission(request, message):
+                raise PermissionDenied
+            answer = message.draft_answer() or make_answer(message)
+        return redirect("admin:reports_message_change", answer.pk)
+
+    def attachment_view(self, request, pk):
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        attachment = get_object_or_404(MessageAttachment, pk=pk)
+        # Always downloaded and never opened in the admin, because a stranger could have sent a page with a script.
+        return FileResponse(
+            attachment.file.open("rb"),
+            as_attachment=True,
+            filename=attachment.name,
+            content_type="application/octet-stream",
+        )

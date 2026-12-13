@@ -1,0 +1,75 @@
+{% extends "admin/change_form.html" %}
+{% load static %}
+
+{% block extrahead %}{{ block.super }}
+<script src="{% static "theme/message.js" %}" defer></script>
+{% endblock %}
+
+{% block object-tools %}{% endblock %}
+
+{% block content %}
+{% with form=adminform.form %}
+<div id="content-main" class="petition">
+{% if original.automatic and not original.sent_at %}
+  <p class="notice"><strong>Automatski nacrt.</strong> Pripremio ga je dnevni posao i niko ga još nije pregledao. Proverite prepisku i ceo tekst. Kada ga sačuvate, dnevni posao ga više ne menja.</p>
+{% endif %}
+  <h2>Prepiska</h2>
+  {% include "admin/reports/conversation.html" %}
+
+{% if original.incoming %}
+  <h2>Predstavka na koju se odnosi</h2>
+  <form method="post">
+    {% csrf_token %}
+    <div class="field">
+      <label for="id_petition">Predstavka</label>
+      {{ form.petition.errors }}
+      {{ form.petition }}
+    </div>
+    <div class="submit-row">
+      <button type="submit" class="button secondary" name="_save">Sačuvaj izbor</button>
+      <a href="{% url 'admin:reports_message_delete' original.pk %}" class="deletelink" role="button">Obriši poruku</a>
+    </div>
+  </form>
+{% elif not original.sent_at %}
+  <h2>Odgovor</h2>
+  <form method="post" id="answer_form">
+    {% csrf_token %}
+    {# Enter in a field uses the first button of the form. #}
+    <button type="submit" name="_save" class="visually-hidden" tabindex="-1" aria-hidden="true">Sačuvaj nacrt</button>
+    <div class="field">
+      <p>Kome: {{ original.name }} &lt;{{ original.address }}&gt;</p>
+      <label for="id_subject">Naslov imejla</label>
+      {{ form.subject.errors }}
+      <input type="text" name="subject" id="id_subject" maxlength="700" required value="{{ form.subject.value|default:"" }}">
+    </div>
+    <div class="field">
+      <label for="id_text">Tekst</label>
+      <p class="help">Pošiljalac je {{ sender }}. Ne otkrivajte ko je poslao prijavu.</p>
+      {{ form.text.errors }}
+      <textarea name="text" id="id_text" rows="14" required>{{ form.text.value|default:"" }}</textarea>
+    </div>
+    {% if debug_sending %}
+    <p class="notice"><strong>Lokalna verzija:</strong> ništa se ne šalje, imejlovi se čuvaju u folderu backend/media/emails.</p>
+    {% elif not can_send %}
+    <p class="notice"><strong>Slanje još nije podešeno.</strong> Na serveru nedostaje ključ za Resend.</p>
+    {% endif %}
+    <div class="submit-row">
+      {% if can_send %}<button type="button" class="button" id="send">Pošalji odgovor</button>{% endif %}
+      <button type="submit" class="button secondary" name="_save">Sačuvaj nacrt</button>
+      <a href="{% url 'admin:reports_message_delete' original.pk %}" class="deletelink" role="button">Obriši nacrt</a>
+    </div>
+
+    <dialog id="confirm" aria-labelledby="confirm-title">
+      <h2 id="confirm-title">Poslati odgovor?</h2>
+      <dl><div><dt>Kome</dt><dd>{{ original.address }}</dd></div></dl>
+      <p>Poslat odgovor ne može da se opozove ni da se menja.</p>
+      <div class="submit-row">
+        <button type="submit" class="button" name="_send">Pošalji</button>
+        <button type="button" class="button secondary" id="cancel">Odustani</button>
+      </div>
+    </dialog>
+  </form>
+{% endif %}
+</div>
+{% endwith %}
+{% endblock %}
