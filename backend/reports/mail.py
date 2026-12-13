@@ -26,7 +26,7 @@ from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import REFERENCE_ALPHABET, Message, MessageAttachment, Petition
+from .models import Message, MessageAttachment, Petition
 
 # Cloudflare accepts emails up to 25 MB. The same limit is in deploy/nginx.conf.
 MAX_MAIL_MB = 26
@@ -144,8 +144,12 @@ def find_petition(subject, text, address):
     if number := re.search(r"\(predstavka (\d{1,9})\)", subject, re.IGNORECASE):
         if petition := sent.filter(pk=int(number[1])).first():
             return petition
-    references = set(re.findall(rf"\b[{REFERENCE_ALPHABET}]{{8}}\b", f"{subject}\n{text}"))
-    for found in (sent.filter(reports__reference__in=references), sent.filter(sent_to__contains=[address])):
+    # Offices also write the number in Cyrillic, or with spaces.
+    numbers = re.findall(r"\b(?:prijava|пријава)\s?[-–]\s?(\d{1,9})\b", f"{subject}\n{text}", re.IGNORECASE)
+    for found in (
+        sent.filter(reports__pk__in=[int(number) for number in numbers]),
+        sent.filter(sent_to__contains=[address]),
+    ):
         petitions = list(found.distinct()[:2])
         # With more than one, a person decides.
         if len(petitions) == 1:
@@ -194,6 +198,14 @@ def make_answer(message, text="", automatic=False):
         text=text,
         automatic=automatic,
     )
+
+
+def make_message(petition):
+    """A draft that answers no email, for example when the inspection is silent."""
+    # The number finds the petition when somebody answers, also if a person has deleted it from the subject.
+    number = f" (predstavka {petition.pk})"
+    subject = f"Re: {petition.subject.replace(number, '')}"[: 700 - len(number)] + number
+    return Message.objects.create(incoming=False, petition=petition, address=petition.sent_to[0], subject=subject)
 
 
 def can_request_answer():

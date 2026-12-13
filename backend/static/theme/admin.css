@@ -641,6 +641,30 @@ tfoot td {
   background: #fff;
 }
 
+/* PRIJAVA-12 and Predstavka 5 are not divided. */
+#changelist :is(.field-number, .field-report_links, .field-petition_link) a {
+  white-space: nowrap;
+}
+
+#changelist table tbody .group-heading,
+#changelist table tbody .group-heading:hover {
+  background: var(--concrete-deep);
+}
+
+/* Stays in view on a phone, where the table scrolls to the side. */
+.group-heading th > div {
+  position: sticky;
+  left: 10px;
+  width: fit-content;
+  max-width: calc(100vw - 60px);
+}
+
+.group-heading span {
+  margin-left: 12px;
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
 #changelist .changelist-form-container:has(#changelist-filter) > div {
   max-width: 100%;
 }
@@ -703,6 +727,10 @@ tfoot td {
   border: 0;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%231b1e20' stroke-width='2'%3E%3Cpath d='m3 6 5 5 5-5'/%3E%3C/svg%3E") center / 16px no-repeat;
   cursor: pointer;
+}
+
+.search-select button.clear {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%231b1e20' stroke-width='2'%3E%3Cpath d='m3 3 10 10M13 3 3 13'/%3E%3C/svg%3E");
 }
 
 .search-select ul {

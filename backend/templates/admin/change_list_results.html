@@ -1,5 +1,5 @@
-{# Django's own template, but a list without results is an empty table instead of nothing. #}
-{% load i18n %}
+{# Django's own template, but a list without results is an empty table instead of nothing, and rows can have headings. #}
+{% load i18n report_groups %}
 {% if result_hidden_fields %}
 <div class="hiddenfields">{# DIV for HTML validation #}
 {% for item in result_hidden_fields %}{{ item }}{% endfor %}
@@ -29,6 +29,9 @@
 {% if result.form and result.form.non_field_errors %}
     <tr><td colspan="{{ result|length }}">{{ result.form.non_field_errors }}</td></tr>
 {% endif %}
+{% with heading=cl|group_heading:forloop.counter0 %}{% if heading %}
+<tr class="group-heading"><th scope="rowgroup" colspan="{{ result_headers|length }}"><div>{{ heading }}</div></th></tr>
+{% endif %}{% endwith %}
 <tr>{% for item in result %}{{ item }}{% endfor %}</tr>
 {% empty %}
 <tr><td colspan="{{ result_headers|length }}" class="no-results">Nema ničega{% if cl.query or cl.has_active_filters %} za ovu pretragu{% endif %}.</td></tr>

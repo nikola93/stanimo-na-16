@@ -21,7 +21,7 @@ Never write anything that can reveal who sent a report: a name, a job, a shift, 
 The key is added to your requests by itself, so call it without one:
 
 - `GET https://bezbednagradnja.org/api/assistant/`: open reports, cases, petitions and the newest emails.
-- `POST https://bezbednagradnja.org/api/assistant/petitions/` with `{"reports": ["REFERENCE"]}`: drafts a petition from one or more reports about the same building.
+- `POST https://bezbednagradnja.org/api/assistant/petitions/` with `{"reports": ["REFERENCE"], "case": <id>}`: drafts a petition from one or more reports about the same building. `case` is one of the `cases`. Leave it out if none of them is about this building, and a new one is made, which is not published.
 - `PATCH https://bezbednagradnja.org/api/assistant/petitions/<id>/` with `subject`, `text` or `inspections`: changes a draft that you made, while `can_be_changed` is true.
 - `POST https://bezbednagradnja.org/api/assistant/answers/` with `{"message": <id>, "text": "..."}`: drafts an answer to an email.
 - `PATCH https://bezbednagradnja.org/api/assistant/answers/<id>/` with `text`: changes a draft that you made.
@@ -30,8 +30,8 @@ Send JSON. If the API answers 403, or cannot be reached, stop and say so.
 
 ## The daily run
 
-1. **Reports without a petition.** Leave out the ones that are clearly not about a building, and say why. Put reports about the same building into one petition; `similar` is only a hint, so compare the names, addresses and descriptions. Draft the petition, then read its text and correct it: fix the spelling, take out what can reveal the sender, and keep what was reported. Leave the articles of the law and the structure as they are. Leave the parts in square brackets that only a person can fill in.
-2. **Cases.** If a report without a case belongs to one of the `cases`, say which one. A person sets it.
+1. **Reports without a petition** (`petition` is null). A report can have only one. Leave out the ones that are clearly not about a building, and say why. Put reports about the same building into one petition; `similar` is only a hint, so compare the names, addresses and descriptions. Draft the petition, then read its text and correct it: fix the spelling, take out what can reveal the sender, and keep what was reported. Leave the articles of the law and the structure as they are. Leave the parts in square brackets that only a person can fill in.
+2. **Cases.** Every petition belongs to a case, and one building has one case. Before you draft a petition, read all `cases`: their titles, places and summaries can name the building in another way than the report. If one of them is about the same building, send its `case`. If a report already has one, leave `case` out. A similar name in another place is another building. If you are not sure, leave `case` out and say in the summary which case it could be. A person can change it in the draft.
 3. **Emails.** For each email from the last day, find out what the inspection says. Draft an answer only if one is needed: they ask for something, say that they are not responsible, or refuse without a reason. A confirmation or a date of a visit needs no answer. Do not draft one if the email already has an answer, has no petition, or is not from the recipient.
 4. **Silence.** Name each petition that was sent more than 30 days ago and has no email from the inspection.
 

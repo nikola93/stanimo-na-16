@@ -91,7 +91,7 @@ The admin sends petitions to the inspections through [Resend](https://resend.com
 1. In Resend, create an API key with "Sending access", limited to the domain of the site.
 2. On the server, put it in `/etc/stanimo-na-16/backend.env` as `RESEND_API_KEY` and run `systemctl restart stanimo-na-16`. Without the key, petitions can only be saved and copied.
 
-One petition can hold several reports about the same building: mark them in the list of reports and choose "Napravi jednu predstavku od označenih", or add them on the page of the petition, which suggests reports with a similar name or address, a close place on the map, or the same case (`backend/reports/similar.py`).
+Every petition belongs to a case. If its reports have none, they get the case of the same building, or a new one that is not published. The daily job can also choose one of the existing cases, and a person can change it in the draft. A report belongs to only one petition, and everything after it is sent goes through its messages: answer an email, or choose "Napiši poruku" if the inspection is silent. One petition can hold several reports about the same building: mark them in the list of reports and choose "Napravi jednu predstavku od označenih", or add them on the page of the petition, which suggests reports with a similar name or address, a close place on the map, or the same case (`backend/reports/similar.py`).
 
 With `DEBUG` on, petitions are never sent: the emails are saved in `backend/media/emails/`. With a separate key as `RESEND_API_KEY` in `.docker.env`, only the trials ("Pošalji probu sebi") are really sent, to the address for replies. Run `docker compose -f docker-compose.dev.yml up -d backend` after changing that file.
 

@@ -20,7 +20,11 @@ if (form) {
   text.addEventListener('input', showEmpty)
 
   document.getElementById('send')?.addEventListener('click', () => {
-    if (form.reportValidity()) dialog.showModal()
+    if (!form.reportValidity()) return
+    // Only a message that answers no email has a choice of recipients.
+    const address = document.getElementById('id_address')
+    if (address) document.getElementById('confirm-address').textContent = address.value
+    dialog.showModal()
   })
   document.getElementById('cancel').addEventListener('click', () => dialog.close())
 

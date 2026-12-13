@@ -9,6 +9,7 @@ from django.utils.html import format_html
 
 from reports.admin import MunicipalityFilter
 from reports.images import validate_photo
+from reports.models import Petition
 
 from .models import Case, CaseEvent, CaseSource
 
@@ -24,6 +25,9 @@ class CaseForm(ModelForm):
         data = super().clean()
         if data.get("image") and not data.get("image_alt"):
             self.add_error("image_alt", "Opišite šta se vidi na fotografiji.")
+        # A case that was made together with a petition has no summary.
+        if data.get("is_published") and "summary" in data and not data["summary"]:
+            self.add_error("summary", "Napišite sažetak pre nego što objavite slučaj.")
         return data
 
 
@@ -56,7 +60,7 @@ class CaseAdmin(admin.ModelAdmin):
 
     def get_queryset(self, request):
         # Petitions are connected to a case through their reports.
-        return super().get_queryset(request).annotate(petition_count=models.Count("reports__petitions", distinct=True))
+        return super().get_queryset(request).annotate(petition_count=models.Count("reports__petition", distinct=True))
 
     @admin.display(description="predstavke", ordering="petition_count")
     def petition_count(self, case):
@@ -64,6 +68,12 @@ class CaseAdmin(admin.ModelAdmin):
             return 0
         url = reverse("admin:reports_petition_changelist", query={"case": case.pk})
         return format_html('<a href="{}">{}</a>', url, case.petition_count)
+
+    def get_deleted_objects(self, objs, request):
+        deleted, count, perms_needed, protected = super().get_deleted_objects(objs, request)
+        # Every petition belongs to a case.
+        petitions = Petition.objects.filter(reports__case__in=objs).distinct()
+        return deleted, count, perms_needed, [*protected, *(f"Predstavka {item.pk}: {item}" for item in petitions)]
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         rows = {"summary": 3, "text": 18, "demands": 6}.get(db_field.name)

@@ -150,6 +150,16 @@ class CaseTests(TestCase):
                 response = self.client.get(reverse("admin:cases_case_changelist"), {"municipality": written})
                 self.assertEqual([case.slug for case in response.context["cl"].result_list], slugs)
 
+    def test_case_needs_a_summary_only_to_be_published(self):
+        self.login()
+        self.assertContains(self.save(summary=""), "Napišite sažetak")
+        self.assertEqual(self.case.summary, "Pukotina.")
+        form = self.form(summary="")
+        del form["is_published"]
+        self.client.post(reverse("admin:cases_case_change", args=[self.case.pk]), form)
+        self.case.refresh_from_db()
+        self.assertEqual((self.case.summary, self.case.is_published), ("", False))
+
     def test_admin_needs_the_municipality(self):
         self.login()
         self.save(municipality="", title="Izmena")

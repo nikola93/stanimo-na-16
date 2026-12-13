@@ -1,4 +1,3 @@
-import secrets
 import uuid
 from datetime import timedelta
 from decimal import Decimal
@@ -7,6 +6,7 @@ from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
+from django.db.models.functions import Concat
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
 from django.utils import timezone
@@ -14,20 +14,17 @@ from django.utils.formats import date_format
 
 from .municipalities import MUNICIPALITIES
 
-# Without 0/O and 1/I/L, so a reference can be read out or copied by hand.
-REFERENCE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
-
-
 # The job in the cloud usually needs a few minutes.
 ANSWER_WAIT = timedelta(minutes=15)
 
 
-def generate_reference():
-    return "".join(secrets.choice(REFERENCE_ALPHABET) for _ in range(8))
-
-
 def municipality_choices():
     return [(name, name) for name in MUNICIPALITIES]
+
+
+def last(objects):
+    """The newest of them, or None."""
+    return max(objects, key=lambda item: item.pk, default=None)
 
 
 def photo_path(instance, filename):
@@ -71,7 +68,14 @@ class Report(models.Model):
         FORWARDED = "forwarded", "Prosleđena inspekciji"
         REJECTED = "rejected", "Odbačena"
 
-    reference = models.CharField("broj prijave", max_length=8, unique=True, default=generate_reference, editable=False)
+    # PRIJAVA-1, PRIJAVA-2... It is not a secret, so it must never be enough to see a report.
+    reference = models.GeneratedField(
+        verbose_name="broj prijave",
+        expression=Concat(models.Value("PRIJAVA-"), "id", output_field=models.CharField()),
+        output_field=models.CharField(max_length=30),
+        db_persist=True,
+        unique=True,
+    )
     status = models.CharField("status", max_length=20, choices=Status, default=Status.NEW)
     created_at = models.DateTimeField("primljena", auto_now_add=True)
     # One building can have many reports and one public article about it.
@@ -82,7 +86,16 @@ class Report(models.Model):
         blank=True,
         on_delete=models.SET_NULL,
         related_name="reports",
-        help_text="Ako o ovom objektu postoji slučaj, izaberite ga. Vidi se samo u administraciji.",
+        help_text="Ako ga nema, napraviće se uz predstavku. Vidi se samo u administraciji.",
+    )
+    # A report has only one petition. Everything after it is sent goes through its messages.
+    petition = models.ForeignKey(
+        "Petition",
+        verbose_name="predstavka",
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="reports",
+        editable=False,
     )
     internal_note = models.TextField(
         "interna beleška",
@@ -133,9 +146,6 @@ class Report(models.Model):
             return ""
         return f"https://www.google.com/maps/search/?api=1&query={self.latitude},{self.longitude}"
 
-    def draft_petition(self):
-        return self.petitions.filter(sent_at=None).first()
-
 
 class ReportPhoto(models.Model):
     report = models.ForeignKey(Report, on_delete=models.CASCADE, related_name="photos")
@@ -159,7 +169,6 @@ class Petition(models.Model):
     Once it is sent, it is a record of what was sent, so it also stays when its reports are deleted.
     """
 
-    reports = models.ManyToManyField(Report, verbose_name="prijave", related_name="petitions")
     building = models.CharField("objekat", max_length=200)
     municipality = models.CharField("opština ili grad", max_length=60)
     # Keys from inspections_for().
@@ -199,7 +208,7 @@ class Petition(models.Model):
 
 
 class Message(models.Model):
-    """An email received on the address of the site, or an answer to one, see mail.py."""
+    """An email received on the address of the site, or one that we write about a petition, see mail.py."""
 
     petition = models.ForeignKey(
         Petition,

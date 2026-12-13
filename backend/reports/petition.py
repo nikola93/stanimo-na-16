@@ -11,9 +11,13 @@ from django.conf import settings
 from django.core.mail import EmailMessage
 from django.utils import timezone
 from django.utils.formats import date_format
+from django.utils.text import slugify
+
+from cases.models import Case
 
 from .inspections import inspections_for
-from .models import Issue, Petition, Report, ReportPhoto
+from .models import Issue, Petition, Report, ReportPhoto, last
+from .similar import similar_reports, simplify
 
 LETTER = """\
 Predmet: Predstavka i zahtev za hitan vanredni inspekcijski nadzor objekta {building}
@@ -70,7 +74,7 @@ def describe_reports(reports):
             else "U prijavi je navedeno sledeće"
         )
         return (
-            f"Predstavku podnosim na osnovu anonimne prijave broj {first.reference}, koju je "
+            f"Predstavku podnosim na osnovu anonimne prijave {first.reference}, koju je "
             f"{format_date(timezone.localtime(first.created_at))} primio sajt „Stanimo na 16“. {noticed}:\n\n"
             f"{describe_findings(first)}"
         )
@@ -80,9 +84,7 @@ def describe_reports(reports):
         f"(ukupno {len(reports)}). U njima je navedeno sledeće:"
     ]
     for number, report in enumerate(reports, 1):
-        title = (
-            f"{number}. Prijava broj {report.reference}, primljena {format_date(timezone.localtime(report.created_at))}"
-        )
+        title = f"{number}. {report.reference}, primljena {format_date(timezone.localtime(report.created_at))}"
         if report.noticed_on:
             title += f" Primećeno {format_date(report.noticed_on)}"
         if describe_building(report) != describe_building(first):
@@ -101,8 +103,43 @@ def petition_text(reports, reply_to, user):
     )
 
 
-def make_petition(reports, user=None, automatic=False):
+def make_case(report):
+    """A case that is not published. A person can write about it later."""
+    start = slug = slugify(simplify(report.building_name))[:60].strip("-") or "slucaj"
+    number = 1
+    while Case.objects.filter(slug=slug).exists():
+        number += 1
+        slug = f"{start}-{number}"
+    return Case.objects.create(
+        title=report.building_name[:120],
+        slug=slug,
+        place=f"{report.building_name[:80]}, {report.municipality.split(': ')[0]}",
+        municipality=report.municipality,
+    )
+
+
+def give_case(reports, case=None):
+    """Every petition belongs to a case, through its reports. Without a chosen one, finds it or makes a new one."""
+    without = [report for report in reports if not report.case]
+    if not without:
+        return
+    case = case or last(report.case for report in reports if report.case)
+    if not case:
+        # One building has one case, also when a new report about it comes later.
+        same_building = {
+            other.case
+            for other, reasons in similar_reports(reports).items()
+            if other.case and {"sličan naziv", "slična adresa"} <= set(reasons)
+        }
+        case = same_building.pop() if len(same_building) == 1 else make_case(reports[0])
+    for report in without:
+        report.case = case
+    Report.objects.filter(pk__in=[report.pk for report in without]).update(case=case)
+
+
+def make_petition(reports, user=None, automatic=False, case=None):
     """Saves a draft for the most likely inspection, with all photos. The reports must be for the same inspection."""
+    give_case(reports, case)
     petition = Petition.objects.create(
         municipality=reports[0].municipality,
         inspections=[inspections_for(reports[0].municipality)[0].key],
@@ -118,6 +155,7 @@ def make_petition(reports, user=None, automatic=False):
 def write_petition(petition, user):
     """Writes the text again from the reports. The oldest one names the building."""
     reports = list(petition.reports.order_by("created_at"))
+    give_case(reports)
     petition.building = reports[0].building_name
     # The number finds the petition when the inspection answers, see find_petition() in mail.py.
     petition.subject = f"{petition_subject(reports[0])} (predstavka {petition.pk})"

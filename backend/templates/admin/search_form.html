@@ -10,7 +10,11 @@
 {# The same as SearchSelect.vue on the public site. The list opens with municipality.js, and without it this is only a text field. #}
 <div class="search-select">
   <input type="text" name="municipality" value="{{ spec.value|default:"" }}" id="municipality-search" autocomplete="off" placeholder="Opština ili grad" aria-label="Opština ili grad" role="combobox" aria-expanded="false" aria-controls="municipalities" aria-autocomplete="list">
+  {% if spec.value %}
+  <button type="button" class="clear" aria-label="Poništite izbor opštine" title="Poništite izbor opštine"></button>
+  {% else %}
   <button type="button" tabindex="-1" aria-label="Prikažite sve opštine i gradove"></button>
+  {% endif %}
   <ul id="municipalities" role="listbox" aria-label="Opštine i gradovi" hidden>
     <li role="option" id="municipality-all" data-value="" aria-selected="{% if spec.value %}false{% else %}true{% endif %}">Sve opštine</li>
     {% for value, label in spec.lookup_choices %}

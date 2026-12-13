@@ -98,9 +98,11 @@ if (input) {
     if (option && option !== active) setActive(option)
   })
 
-  const arrow = input.nextElementSibling
-  arrow.addEventListener('mousedown', (event) => event.preventDefault())
-  arrow.addEventListener('click', () => {
+  // An arrow that opens the list, or an X when the list is searched by a municipality.
+  const button = input.nextElementSibling
+  button.addEventListener('mousedown', (event) => event.preventDefault())
+  button.addEventListener('click', () => {
+    if (button.matches('.clear')) return pick(options[0])
     if (!list.hidden) return hide()
     input.focus()
     show()

@@ -31,13 +31,21 @@
     </div>
   </form>
 {% elif not original.sent_at %}
-  <h2>Odgovor</h2>
+  <h2>{% if original.answers_id %}Odgovor{% else %}Poruka{% endif %}</h2>
   <form method="post" id="answer_form">
     {% csrf_token %}
     {# Enter in a field uses the first button of the form. #}
     <button type="submit" name="_save" class="visually-hidden" tabindex="-1" aria-hidden="true">Sačuvaj nacrt</button>
     <div class="field">
+      {% if form.address %}
+      <label for="id_address">Kome</label>
+      {{ form.address.errors }}
+      {{ form.address }}
+    </div>
+    <div class="field">
+      {% else %}
       <p>Kome: {{ original.name }} &lt;{{ original.address }}&gt;</p>
+      {% endif %}
       <label for="id_subject">Naslov imejla</label>
       {{ form.subject.errors }}
       <input type="text" name="subject" id="id_subject" maxlength="700" required value="{{ form.subject.value|default:"" }}">
@@ -50,7 +58,7 @@
     </div>
     {# Shown by message.js while there is no text. #}
     <div id="empty-answer" role="status" hidden>
-      <p><strong>Odgovor je prazan.</strong> Napišite ga{% if can_request_draft %} ili neka ga napiše Claude{% endif %}.{% if can_request_answer and not original.petition %} Claude može da ga napiše tek kada za primljenu poruku izaberete predstavku.{% endif %}</p>
+      <p><strong>{% if original.answers_id %}Odgovor je prazan.</strong> Napišite ga{% else %}Poruka je prazna.</strong> Napišite je{% endif %}{% if can_request_draft %} ili neka ga napiše Claude{% endif %}.{% if can_request_answer and not original.petition %} Claude može da ga napiše tek kada za primljenu poruku izaberete predstavku.{% endif %}</p>
       {% if can_request_draft %}<button type="submit" class="button" form="request_form">Kreiraj odgovor</button>{% endif %}
     </div>
     {% if debug_sending %}
@@ -59,15 +67,15 @@
     <p class="notice"><strong>Slanje još nije podešeno.</strong> Na serveru nedostaje ključ za Resend.</p>
     {% endif %}
     <div class="submit-row">
-      {% if can_send %}<button type="button" class="button" id="send">Pošalji odgovor</button>{% endif %}
+      {% if can_send %}<button type="button" class="button" id="send">Pošalji {% if original.answers_id %}odgovor{% else %}poruku{% endif %}</button>{% endif %}
       <button type="submit" class="button secondary" name="_save">Sačuvaj nacrt</button>
       <a href="{% url 'admin:reports_message_delete' original.pk %}" class="deletelink" role="button">Obriši nacrt</a>
     </div>
 
     <dialog id="confirm" aria-labelledby="confirm-title">
-      <h2 id="confirm-title">Poslati odgovor?</h2>
-      <dl><div><dt>Kome</dt><dd>{{ original.address }}</dd></div></dl>
-      <p>Poslat odgovor ne može da se opozove ni da se menja.</p>
+      <h2 id="confirm-title">Poslati {% if original.answers_id %}odgovor{% else %}poruku{% endif %}?</h2>
+      <dl><div><dt>Kome</dt><dd id="confirm-address">{{ original.address }}</dd></div></dl>
+      <p>Posle slanja ne može da se opozove ni da se menja.</p>
       <div class="submit-row">
         <button type="submit" class="button" name="_send">Pošalji</button>
         <button type="button" class="button secondary" id="cancel">Odustani</button>

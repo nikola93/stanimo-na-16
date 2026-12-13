@@ -63,7 +63,7 @@
 {% endfor %}
 
 {% for draft in conversation.drafts %}
-<p class="draft"><strong>{{ draft.state }} odgovora</strong>, još nije poslat. <a href="{% url 'admin:reports_message_change' draft.pk %}">Otvori nacrt</a></p>
+<p class="draft"><strong>{{ draft.state }} {% if draft.answers_id %}odgovora{% else %}poruke{% endif %}</strong>, još nije poslat. <a href="{% url 'admin:reports_message_change' draft.pk %}">Otvori nacrt</a></p>
 {% endfor %}
 {% endwith %}
 </div>

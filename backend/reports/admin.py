@@ -7,9 +7,10 @@ from django.contrib import admin, messages
 from django.contrib.admin.actions import delete_selected
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.admin.utils import unquote
+from django.contrib.admin.views.main import ORDER_VAR, ChangeList
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Count, Exists, OuterRef
+from django.db.models import Count, Exists, F, OuterRef, Subquery
 from django.http import FileResponse, HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import path, reverse
@@ -26,13 +27,14 @@ from .mail import (
     conversation,
     conversations,
     make_answer,
+    make_message,
     request_answer,
     same_conversations,
     send_answer,
 )
-from .models import Issue, Message, MessageAttachment, Petition, Report, ReportPhoto, municipality_choices
+from .models import Issue, Message, MessageAttachment, Petition, Report, ReportPhoto, last, municipality_choices
 from .municipalities import MUNICIPALITIES
-from .petition import can_send, chosen_inspections, make_petition, send_petition, send_trial, write_petition
+from .petition import can_send, chosen_inspections, make_case, make_petition, send_petition, send_trial, write_petition
 from .similar import similar_reports, simplify
 
 logger = logging.getLogger(__name__)
@@ -107,14 +109,13 @@ class PetitionFilter(admin.SimpleListFilter):
         return [("sent", "Poslata"), ("draft", "Nacrt"), ("none", "Nije napravljena")]
 
     def queryset(self, request, queryset):
-        petitions = Petition.objects.filter(reports=OuterRef("pk"))
         match self.value():
             case "sent":
-                return queryset.filter(Exists(petitions.filter(sent_at__isnull=False)))
+                return queryset.filter(petition__sent_at__isnull=False)
             case "draft":
-                return queryset.filter(Exists(petitions.filter(sent_at=None)))
+                return queryset.filter(petition__isnull=False, petition__sent_at=None)
             case "none":
-                return queryset.filter(~Exists(petitions))
+                return queryset.filter(petition=None)
         return queryset
 
 
@@ -125,12 +126,12 @@ class PetitionCaseFilter(admin.SimpleListFilter):
     parameter_name = "case"
 
     def lookups(self, request, model_admin):
-        cases = Case.objects.filter(reports__petitions__isnull=False).distinct().order_by("title")
+        cases = Case.objects.filter(reports__petition__isnull=False).distinct().order_by("title")
         return [*((str(case.pk), case.title) for case in cases), ("none", "Bez slučaja")]
 
     def queryset(self, request, queryset):
         # Not a join, because a petition can have many reports from the same case.
-        reports = Report.objects.filter(petitions=OuterRef("pk"))
+        reports = Report.objects.filter(petition=OuterRef("pk"))
         value = self.value()
         if not value:
             return queryset
@@ -160,8 +161,8 @@ class MessageFilter(admin.SimpleListFilter):
         return [
             ("received", "Primljena poruka"),
             ("unlinked", "Bez predstavke"),
-            ("draft", "Nacrt odgovora"),
-            ("sent", "Poslat odgovor"),
+            ("draft", "Nacrt"),
+            ("sent", "Poslata poruka"),
         ]
 
     def queryset(self, request, queryset):
@@ -222,20 +223,85 @@ class ReportPhotoInline(admin.TabularInline):
         return False
 
 
+class GroupedChangeList(ChangeList):
+    """Has a heading for each group of rows, if the list is sorted by one of the columns from grouped_by."""
+
+    def get_ordering_field_columns(self):
+        # Django cannot tell which column the default order belongs to.
+        if ORDER_VAR not in self.params:
+            return {self.list_display.index(next(iter(self.model_admin.grouped_by))): "asc"}
+        return super().get_ordering_field_columns()
+
+    def get_results(self, request):
+        super().get_results(request)
+        self.group_headings = {}
+        sorted_by = next(iter(self.get_ordering_field_columns()), None)
+        for column, (group_of, heading) in self.model_admin.grouped_by.items():
+            if self.list_display.index(column) == sorted_by:
+                groups = [group_of(row) for row in self.result_list]
+                for index, group in enumerate(groups):
+                    if index == 0 or group != groups[index - 1]:
+                        self.group_headings[index] = heading(group)
+
+
+class GroupedAdmin(admin.ModelAdmin):
+    # {column: (the group of a row, the heading of a group)}. The list is first sorted by the first column.
+    grouped_by = {}
+
+    def get_changelist(self, request, **kwargs):
+        return GroupedChangeList
+
+
+def petition_link(petition):
+    if not petition:
+        return None
+    url = reverse("admin:reports_petition_change", args=[petition.pk])
+    return format_html('<a href="{}">Predstavka {}</a>', url, petition.pk)
+
+
+def petition_heading(petition):
+    if not petition:
+        return "Bez predstavke"
+    url = reverse("admin:reports_petition_change", args=[petition.pk])
+    return format_html('<a href="{}">Predstavka {}: {}</a> <span>{}</span>', url, petition.pk, petition, petition.state)
+
+
+def case_heading(case):
+    if not case:
+        return "Bez slučaja"
+    state = "Objavljen" if case.is_published else "Nije objavljen"
+    return format_html("Slučaj: {} <span>{}</span>", case_link(case), state)
+
+
+# In Postgres the empty ones come first, so the reports that still need a petition are on top.
+BY_PETITION = F("petition").desc()
+# Petitions are connected to cases through their reports.
+BY_CASE = Subquery(Case.objects.filter(reports__petition=OuterRef("pk")).order_by("-pk").values("pk")[:1]).desc()
+
+
+class ReportForm(forms.ModelForm):
+    def clean_case(self):
+        case = self.cleaned_data["case"]
+        if not case and self.instance.petition_id:
+            raise ValidationError("Prijava je u predstavci, pa mora da ima slučaj. Izaberite drugi ili dodajte nov.")
+        return case
+
+
 @admin.register(Report)
-class ReportAdmin(admin.ModelAdmin):
+class ReportAdmin(GroupedAdmin):
+    form = ReportForm
     list_display = [
-        "reference",
+        "number",
         "created_at",
         "status",
         "case_title",
-        "petition_links",
+        "petition_link",
         "building_name",
         "municipality",
         "issue_list",
         "photo_count",
     ]
-    list_select_related = ["case"]
+    list_select_related = ["case", "petition"]
     actions = ["make_one_petition"]
     show_facets = admin.ShowFacets.ALWAYS
     list_filter = [
@@ -247,10 +313,15 @@ class ReportAdmin(admin.ModelAdmin):
         IssueFilter,
     ]
     search_fields = ["reference", "building_name", "address", "description", "internal_note"]
+    ordering = [BY_PETITION, "-created_at"]
+    grouped_by = {
+        "petition_link": (lambda report: report.petition, petition_heading),
+        "case_title": (lambda report: report.case, case_heading),
+    }
     date_hierarchy = "created_at"
     inlines = [ReportPhotoInline]
     fieldsets = [
-        ("Obrada", {"fields": ["reference", "created_at", "status", "case", "petition_links", "internal_note"]}),
+        ("Obrada", {"fields": ["reference", "created_at", "status", "case", "petition_link", "internal_note"]}),
         ("Objekat", {"fields": ["building_type", "building_name", "municipality", "address", "map_link"]}),
         (
             "Problem",
@@ -261,7 +332,7 @@ class ReportAdmin(admin.ModelAdmin):
     readonly_fields = [
         "reference",
         "created_at",
-        "petition_links",
+        "petition_link",
         "building_type",
         "building_name",
         "municipality",
@@ -275,7 +346,12 @@ class ReportAdmin(admin.ModelAdmin):
     ]
 
     def get_queryset(self, request):
-        return super().get_queryset(request).annotate(photo_count=Count("photos")).prefetch_related("petitions")
+        return super().get_queryset(request).annotate(photo_count=Count("photos"))
+
+    # Sorted as a number, so that 10 is after 9.
+    @admin.display(description="broj prijave", ordering="pk")
+    def number(self, report):
+        return report.reference
 
     @admin.display(description="fotografije", ordering="photo_count")
     def photo_count(self, report):
@@ -289,21 +365,13 @@ class ReportAdmin(admin.ModelAdmin):
             field.widget.can_view_related = False
         return field
 
-    # Sorting by it puts all reports of one case together.
-    @admin.display(description="slučaj", ordering="case__title")
+    @admin.display(description="slučaj", ordering=F("case").desc())
     def case_title(self, report):
         return case_link(report.case)
 
-    @admin.display(description="predstavka")
-    def petition_links(self, report):
-        return format_html_join(
-            mark_safe("<br>"),
-            '<a href="{}">{}</a>',
-            (
-                (reverse("admin:reports_petition_change", args=[petition.pk]), petition.state)
-                for petition in report.petitions.all()
-            ),
-        )
+    @admin.display(description="predstavka", ordering=BY_PETITION)
+    def petition_link(self, report):
+        return petition_link(report.petition)
 
     @admin.display(description="mesto na mapi")
     def map_link(self, report):
@@ -329,6 +397,16 @@ class ReportAdmin(admin.ModelAdmin):
     def change_view(self, request, object_id, form_url="", extra_context=None):
         return super().change_view(request, object_id, form_url, {"title": "Prijava", **(extra_context or {})})
 
+    def save_model(self, request, report, form, change):
+        super().save_model(request, report, form, change)
+        if "case" not in form.changed_data or not report.case or not report.petition:
+            return
+        # A petition is about one building, so all its reports belong to the same case.
+        others = report.petition.reports.exclude(case=report.case)
+        if references := [other.reference for other in others.order_by("pk")]:
+            Report.objects.filter(reference__in=references).update(case=report.case)
+            messages.info(request, f"Isti slučaj su dobile i prijave iz iste predstavke: {', '.join(references)}.")
+
     def get_urls(self):
         photo_url = path(
             "photo/<int:pk>/",
@@ -349,7 +427,7 @@ class ReportAdmin(admin.ModelAdmin):
         return FileResponse(photo.image.open("rb"), content_type="image/jpeg", filename=photo.download_name)
 
     def petition_view(self, request, pk):
-        """Opens the draft of a petition for this report, and makes it first if there is none."""
+        """Opens the petition of this report, and makes a draft first if there is none."""
         if request.method != "POST":
             return HttpResponseNotAllowed(["POST"])
         with transaction.atomic():
@@ -357,7 +435,7 @@ class ReportAdmin(admin.ModelAdmin):
             report = get_object_or_404(Report.objects.select_for_update(), pk=pk)
             if not self.has_change_permission(request, report):
                 raise PermissionDenied
-            petition = report.draft_petition() or make_petition([report], request.user)
+            petition = report.petition or make_petition([report], request.user)
         return redirect("admin:reports_petition_change", petition.pk)
 
     @admin.action(description="Napravi jednu predstavku od označenih", permissions=["change"])
@@ -371,13 +449,20 @@ class ReportAdmin(admin.ModelAdmin):
             return None
         with transaction.atomic():
             # Locked, so that a double click does not make two drafts.
-            Report.objects.select_for_update().get(pk=reports[0].pk)
-            for draft in reports[0].petitions.filter(sent_at=None):
-                if set(draft.reports.all()) == set(reports):
-                    break
-            else:
-                draft = make_petition(reports, request.user)
-        return redirect("admin:reports_petition_change", draft.pk)
+            chosen = Report.objects.select_for_update().filter(pk__in=[report.pk for report in reports])
+            reports = list(chosen.order_by("created_at"))
+            petitions = {report.petition_id for report in reports}
+            if petitions == {None}:
+                petitions = {make_petition(reports, request.user).pk}
+        if len(petitions) == 1:
+            return redirect("admin:reports_petition_change", petitions.pop())
+        taken = [f"{report.reference} (Predstavka {report.petition_id})" for report in reports if report.petition_id]
+        messages.error(
+            request,
+            "Predstavka nije napravljena, jer prijava može da bude samo u jednoj, a ove su već u nekoj: "
+            f"{', '.join(taken)}. Ako ta predstavka još nije poslata, obrišite njen nacrt i ponovo označite prijave.",
+        )
+        return None
 
 
 class PetitionForm(forms.ModelForm):
@@ -386,6 +471,8 @@ class PetitionForm(forms.ModelForm):
         widget=forms.CheckboxSelectMultiple,
         error_messages={"required": "Izaberite bar jednu prijavu."},
     )
+    # Every petition belongs to a case, so an empty choice makes a new one.
+    case = forms.ModelChoiceField(Case.objects.order_by("title"), required=False, empty_label="Napravi nov slučaj")
     inspections = forms.MultipleChoiceField(required=False, widget=forms.CheckboxSelectMultiple)
     photos = forms.ModelMultipleChoiceField(
         ReportPhoto.objects.none(), required=False, widget=forms.CheckboxSelectMultiple
@@ -393,7 +480,7 @@ class PetitionForm(forms.ModelForm):
 
     class Meta:
         model = Petition
-        fields = ["reports", "inspections", "subject", "text", "photos", "reply_to"]
+        fields = ["reports", "case", "inspections", "subject", "text", "photos", "reply_to"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -402,14 +489,22 @@ class PetitionForm(forms.ModelForm):
 
         self.current_reports = list(self.instance.reports.order_by("created_at"))
         similar = similar_reports(self.current_reports)
+        # A report that already has another petition cannot be added, but a person should know about it.
+        self.reports_elsewhere = [report for report in similar if report.petition]
+        free = [report.pk for report in similar if not report.petition]
         reports = self.fields["reports"]
-        reports.queryset = (
-            Report.objects.filter(pk__in=[report.pk for report in [*self.current_reports, *similar]])
-            .order_by("created_at")
-            .prefetch_related("petitions")
-        )
+        reports.initial = self.current_reports
+        reports.queryset = Report.objects.filter(
+            pk__in=[*free, *(report.pk for report in self.current_reports)]
+        ).order_by("created_at")
         # Shown next to the reports that can be added.
         reports.label_from_instance = lambda report: ", ".join(similar.get(report, []))
+        self.current_case = case_of(self.instance)
+        self.fields["case"].initial = self.current_case
+        self.fields["case"].label_from_instance = lambda case: (
+            ", ".join(filter(None, [case.title, case.municipality]))
+            + ("" if case.is_published else " (nije objavljen)")
+        )
         self.fields["photos"].queryset = ReportPhoto.objects.filter(report__in=self.current_reports).order_by("pk")
 
     def clean_subject(self):
@@ -436,6 +531,12 @@ class PetitionForm(forms.ModelForm):
             self.clean_for_inspection(data)
         return data
 
+    def _save_m2m(self):
+        super()._save_m2m()
+        reports = self.instance.reports
+        reports.set(self.cleaned_data["reports"])
+        reports.update(case=self.cleaned_data["case"] or make_case(reports.earliest("created_at")))
+
     def clean_for_inspection(self, data):
         chosen = [inspection for inspection in self.inspections if inspection.key in data.get("inspections", [])]
         if not chosen:
@@ -448,8 +549,12 @@ class PetitionForm(forms.ModelForm):
                 self.add_error(name, ValidationError(f"Dopunite delove u uglastim zagradama: {', '.join(blanks)}"))
 
 
+def case_of(petition):
+    return last(report.case for report in petition.reports.all() if report.case)
+
+
 @admin.register(Petition)
-class PetitionAdmin(admin.ModelAdmin):
+class PetitionAdmin(GroupedAdmin):
     """Petitions are made from reports. Drafts can be changed and sent, sent ones can only be read."""
 
     form = PetitionForm
@@ -457,6 +562,8 @@ class PetitionAdmin(admin.ModelAdmin):
     list_filter = [MunicipalityFilter, PetitionCaseFilter, SentFilter]
     show_facets = admin.ShowFacets.ALWAYS
     search_fields = ["building", "reports__reference", "subject", "text", "sent_to"]
+    ordering = [BY_CASE, "-created_at"]
+    grouped_by = {"case_links": (case_of, case_heading)}
 
     def get_queryset(self, request):
         return super().get_queryset(request).prefetch_related("reports__case")
@@ -471,9 +578,13 @@ class PetitionAdmin(admin.ModelAdmin):
 
     @admin.display(description="prijave")
     def report_links(self, petition):
-        return format_html_join(" ", "{}", ((report_link(report),) for report in petition.reports.all()))
+        return format_html_join(
+            ", ",
+            "{}",
+            ((report_link(report),) for report in sorted(petition.reports.all(), key=lambda report: report.pk)),
+        )
 
-    @admin.display(description="slučaj")
+    @admin.display(description="slučaj", ordering=BY_CASE)
     def case_links(self, petition):
         cases = dict.fromkeys(report.case for report in petition.reports.all() if report.case)
         return format_html_join(", ", "{}", ((case_link(case),) for case in cases))
@@ -496,7 +607,7 @@ class PetitionAdmin(admin.ModelAdmin):
 
     def change_view(self, request, object_id, form_url="", extra_context=None):
         context = {
-            "title": "Predstavka",
+            "title": f"Predstavka {unquote(object_id)}",
             "can_send": can_send(),
             "debug_sending": settings.DEBUG,
             "has_key": bool(settings.RESEND_API_KEY),
@@ -504,8 +615,10 @@ class PetitionAdmin(admin.ModelAdmin):
             "sender": settings.PETITION_SENDER,
             "can_request_answer": can_request_answer(),
         }
-        petition = self.get_queryset(request).filter(pk=unquote(object_id), sent_at__isnull=False).first()
+        petition = self.get_queryset(request).filter(pk=unquote(object_id)).first()
         if petition:
+            context["case"] = case_of(petition)
+        if petition and petition.sent_at:
             context["conversation"] = conversation(petition)
         return super().change_view(request, object_id, form_url, context | (extra_context or {}))
 
@@ -516,6 +629,10 @@ class PetitionAdmin(admin.ModelAdmin):
 
     def save_related(self, request, form, formsets, change):
         super().save_related(request, form, formsets, change)
+        before = form.current_case
+        if before and not before.is_published and not before.reports.exists():
+            text = "Slučaj „{}“ više nema nijednu prijavu i nije objavljen. Ako vam ne treba, obrišite ga."
+            messages.info(request, format_html(text, case_link(before)))
         if "_reports" in request.POST:
             # The photos that were left out stay out, and the new reports bring theirs.
             petition = form.instance
@@ -562,9 +679,29 @@ class ReceivedForm(forms.ModelForm):
 
 
 class AnswerForm(forms.ModelForm):
+    """For an answer, which goes to the sender of the email, or a message to one of the recipients of the petition."""
+
+    address = forms.ChoiceField()
+
     class Meta:
         model = Message
         fields = ["subject", "text"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        message = self.instance
+        if message.answers or not message.petition:
+            del self.fields["address"]
+        else:
+            self.fields["address"].initial = message.address
+            self.fields["address"].choices = [
+                (address, address) for address in dict.fromkeys([*message.petition.sent_to, message.address])
+            ]
+
+    def save(self, commit=True):
+        if "address" in self.cleaned_data:
+            self.instance.address = self.cleaned_data["address"]
+        return super().save(commit)
 
     def clean_subject(self):
         # An email header must be one line.
@@ -579,7 +716,7 @@ class AnswerForm(forms.ModelForm):
 
 @admin.register(Message)
 class MessageAdmin(admin.ModelAdmin):
-    """Emails from the inspections, and the answers to them. The list has one row for each conversation."""
+    """Emails from the inspections, and ours to them. The list has one row for each conversation."""
 
     list_display = [
         "title",
@@ -623,10 +760,7 @@ class MessageAdmin(admin.ModelAdmin):
 
     @admin.display(description="predstavka", ordering="petition")
     def petition_link(self, message):
-        if not message.petition:
-            return "Nije izabrana"
-        url = reverse("admin:reports_petition_change", args=[message.petition_id])
-        return format_html('<a href="{}">Predstavka {}</a>', url, message.petition_id)
+        return petition_link(message.petition) or "Nije izabrana"
 
     @admin.display(description="opština ili grad", ordering="petition__municipality")
     def municipality(self, message):
@@ -635,7 +769,7 @@ class MessageAdmin(admin.ModelAdmin):
     @admin.display(description="stanje")
     def conversation_state(self, message):
         if not message.draft_id:
-            return "Primljena poruka" if message.incoming else "Poslat odgovor"
+            return "Primljena poruka" if message.incoming else "Poslata poruka"
         url = reverse("admin:reports_message_change", args=[message.draft_id])
         return format_html('<a href="{}">{}</a>', url, "Automatski nacrt" if message.draft_automatic else "Nacrt")
 
@@ -718,7 +852,7 @@ class MessageAdmin(admin.ModelAdmin):
         here = redirect("admin:reports_message_change", message.pk)
         if "_send" in request.POST and not message.incoming:
             if deliver(request, f"Message {message.pk}", send_answer, message, request.user):
-                messages.success(request, "Odgovor je poslat.")
+                messages.success(request, "Odgovor je poslat." if message.answers else "Poruka je poslata.")
         else:
             messages.success(request, "Predstavka je izabrana." if message.incoming else "Nacrt je sačuvan.")
         return here
@@ -737,7 +871,8 @@ class MessageAdmin(admin.ModelAdmin):
             self.admin_site.admin_view(self.attachment_view),
             name="reports_message_attachment",
         )
-        return [answer_url, request_url, attachment_url, *super().get_urls()]
+        new_url = path("new/<int:petition_pk>/", self.admin_site.admin_view(self.new_view), name="reports_message_new")
+        return [answer_url, request_url, attachment_url, new_url, *super().get_urls()]
 
     def answer_view(self, request, pk):
         """Opens the draft of an answer to a received email, and makes it first if there is none."""
@@ -750,6 +885,20 @@ class MessageAdmin(admin.ModelAdmin):
                 raise PermissionDenied
             answer = message.draft_answer() or make_answer(message)
         return redirect("admin:reports_message_change", answer.pk)
+
+    def new_view(self, request, petition_pk):
+        """Opens the draft of a message about a sent petition, and makes it first if there is none."""
+        if request.method != "POST":
+            return HttpResponseNotAllowed(["POST"])
+        if not self.has_change_permission(request):
+            raise PermissionDenied
+        with transaction.atomic():
+            # Locked, so that a double click does not make two drafts.
+            sent = Petition.objects.select_for_update().filter(sent_at__isnull=False, sent_to__len__gt=0)
+            petition = get_object_or_404(sent, pk=petition_pk)
+            draft = petition.messages.filter(incoming=False, answers=None, sent_at=None).first()
+            message = draft or make_message(petition)
+        return redirect("admin:reports_message_change", message.pk)
 
     def request_answer_view(self, request, pk):
         """Asks the assistant to draft an answer. It appears later, so the page shows that it is being written."""

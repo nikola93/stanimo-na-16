@@ -31,7 +31,12 @@ class Case(models.Model):
     place = models.CharField("objekat", max_length=150, help_text="Pun naziv objekta i mesto.")
     # Only for the search in the admin. The public page shows the place.
     municipality = models.CharField("opština ili grad", max_length=60, choices=municipality_choices)
-    summary = models.TextField("sažetak", max_length=300, help_text="Jedna do tri rečenice, vide se i na kartici.")
+    summary = models.TextField(
+        "sažetak",
+        max_length=300,
+        blank=True,
+        help_text="Jedna do tri rečenice, vide se i na kartici. Bez njega slučaj ne može da se objavi.",
+    )
     is_published = models.BooleanField("objavljen", default=False, help_text="Dok nije označeno, slučaj se ne vidi na sajtu.")
 
     image = models.ImageField(

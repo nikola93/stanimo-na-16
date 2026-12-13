@@ -56,7 +56,7 @@ def describe_report(report):
         "photo_count": report.photos.count(),
         "case": report.case_id,
         "similar": {other.reference: reasons for other, reasons in similar_reports([report]).items()},
-        "petitions": [petition.pk for petition in report.petitions.all()],
+        "petition": report.petition_id,
     }
 
 
@@ -110,14 +110,14 @@ class OverviewView(AssistantView):
     """The reports that nobody has finished, the cases they can belong to, and all petitions, to match the replies."""
 
     def get(self, request):
-        reports = Report.objects.filter(status__in=OPEN).order_by("created_at").prefetch_related("petitions", "photos")
+        reports = Report.objects.filter(status__in=OPEN).order_by("created_at").prefetch_related("photos")
         petitions = Petition.objects.prefetch_related("reports")
         messages = Message.objects.select_related("petition").prefetch_related("attachments", "drafts")
         return Response(
             {
                 "open_report_count": reports.count(),
                 "reports": [describe_report(report) for report in reports[:MAX_REPORTS]],
-                "cases": list(Case.objects.values("id", "title", "place", "summary")),
+                "cases": list(Case.objects.values("id", "title", "place", "municipality", "summary", "is_published")),
                 "petitions": [describe_petition(petition) for petition in petitions],
                 "messages": [describe_message(message) for message in messages[:MAX_MESSAGES]],
             }
@@ -128,14 +128,21 @@ class NewPetitionSerializer(serializers.Serializer):
     reports = serializers.SlugRelatedField(
         slug_field="reference", many=True, allow_empty=False, queryset=Report.objects.filter(status__in=OPEN)
     )
+    case = serializers.PrimaryKeyRelatedField(queryset=Case.objects.all(), required=False, allow_null=True)
 
     def validate_reports(self, reports):
         reports = sorted(set(reports), key=lambda report: report.created_at)
         if len({inspection_place(report.municipality) for report in reports}) > 1:
             raise serializers.ValidationError("These reports are not for the same inspection.")
-        if Petition.objects.filter(reports__in=reports).exists():
+        if any(report.petition_id for report in reports):
             raise serializers.ValidationError("One of these reports already has a petition.")
         return reports
+
+    def validate(self, data):
+        # A case that a report already has was chosen before, so only a person changes it.
+        if data.get("case") and any(report.case not in (None, data["case"]) for report in data["reports"]):
+            raise serializers.ValidationError("One of these reports already has another case.")
+        return data
 
 
 class PetitionCreateView(AssistantView):
@@ -148,7 +155,7 @@ class PetitionCreateView(AssistantView):
             list(Report.objects.select_for_update().filter(reference__in=references).order_by("pk"))
         serializer = NewPetitionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        petition = make_petition(serializer.validated_data["reports"], automatic=True)
+        petition = make_petition(**serializer.validated_data, automatic=True)
         return Response(describe_petition(petition), status=201)
 
 

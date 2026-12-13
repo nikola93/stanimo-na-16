@@ -20,12 +20,19 @@
       <dt>Prijave</dt>
       <dd>{% for report in original.reports.all %}<a href="{% url 'admin:reports_report_change' report.pk %}">{{ report }}</a><br>{% empty %}Obrisane{% endfor %}</dd>
     </div>
+    <div><dt>Slučaj</dt><dd>{% if case %}<a href="{% url 'admin:cases_case_change' case.pk %}">{{ case }}</a>{% else %}-{% endif %}</dd></div>
     <div><dt>Naslov</dt><dd>{{ original.subject }}</dd></div>
   </dl>
 
   <h2>Prepiska</h2>
   {% include "admin/reports/conversation.html" %}
   {% if not conversation.emails %}<p>Još nema odgovora.</p>{% endif %}
+  {% if original.sent_to %}
+  <form method="post" action="{% url 'admin:reports_message_new' original.pk %}">
+    {% csrf_token %}
+    <button type="submit" class="button secondary">Napiši poruku</button>
+  </form>
+  {% endif %}
 {% else %}
 {% with form=adminform.form %}
 <form method="post" id="petition_form" novalidate>
@@ -45,17 +52,25 @@
     <div>
       <a href="{% url 'admin:reports_report_change' report.pk %}" target="_blank">{{ report.reference }}</a>, primljena {{ report.created_at|date:"j.n.Y." }}
       {% if reasons %}<br><strong>Još nije u ovoj predstavci.</strong> Možda je isti objekat: {{ reasons }}.{% endif %}
-      {% for other in report.petitions.all %}{% if other.pk != original.pk %}<br>Druga predstavka: <a href="{% url 'admin:reports_petition_change' other.pk %}" target="_blank">{{ other.state }}</a>{% endif %}{% endfor %}
       <br>{{ report.description|truncatewords:30 }}
     </div>
   </div>
   {% endwith %}
   {% endfor %}
+  {% if form.reports_elsewhere %}
+  <p class="notice"><strong>Možda je isti objekat već u drugoj predstavci:</strong> {% for report in form.reports_elsewhere %}<a href="{% url 'admin:reports_report_change' report.pk %}" target="_blank">{{ report.reference }}</a> (<a href="{% url 'admin:reports_petition_change' report.petition_id %}" target="_blank">Predstavka {{ report.petition_id }}</a>, {{ report.petition.state }}){% if not forloop.last %}, {% endif %}{% endfor %}. Jedna prijava može da bude samo u jednoj predstavci.</p>
+  {% endif %}
   <div id="apply-reports" hidden>
     <p class="notice">Izbor prijava je promenjen. Tekst treba napraviti ponovo, a vaše izmene u njemu tada nestaju.</p>
     <p><button type="submit" class="button" name="_reports">Napravi tekst ponovo</button></p>
   </div>
-  <p class="help">Objekat nosi naziv i adresu iz najstarije prijave. Druge prijave možete da dodate i sa liste prijava: označite ih i izaberite radnju „Napravi jednu predstavku od označenih“.</p>
+  <div class="field">
+    <label for="id_case">Slučaj</label>
+    <p class="help">Izabrani slučaj dobijaju sve prijave iz ove predstavke.{% if case %} <a href="{% url 'admin:cases_case_change' case.pk %}" target="_blank">Otvori sadašnji slučaj</a>{% endif %}</p>
+    {{ form.case.errors }}
+    {{ form.case }}
+  </div>
+  <p class="help">Objekat nosi naziv i adresu iz najstarije prijave. Ako ovde nema prijave koju želite da dodate, obrišite nacrt, označite sve prijave na njihovoj listi i izaberite radnju „Napravi jednu predstavku od označenih“.</p>
 
   <h2>2. Kome se šalje</h2>
   {{ form.inspections.errors }}

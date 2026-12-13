@@ -116,7 +116,7 @@ async function submit() {
   <section v-if="reference" class="mx-auto max-w-3xl px-5 pt-10 pb-24 sm:px-8 sm:pt-16">
     <h1 ref="successTitle" tabindex="-1" class="text-5xl leading-none outline-none sm:text-7xl">{{ copy.success.title }}</h1>
     <p class="mt-10 text-lg">{{ copy.success.reference }}</p>
-    <p class="text-4xl font-extrabold tracking-widest sm:text-5xl">{{ reference }}</p>
+    <p class="text-4xl font-extrabold sm:text-5xl">{{ reference }}</p>
     <p class="mt-6 max-w-[50ch] text-lg leading-relaxed">{{ copy.success.text }}</p>
     <p class="mt-2 max-w-[50ch] text-lg leading-relaxed">{{ copy.disclaimer }}</p>
     <p class="mt-2 text-lg leading-relaxed">
