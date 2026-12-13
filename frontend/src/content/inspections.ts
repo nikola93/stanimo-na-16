@@ -275,7 +275,12 @@ export const inspections: Record<string, InspectionContact> = {
     page: 'https://novi.gradleskovac.org/odeljenje-za-inspekcijske-poslove/',
   },
   Loznica: { email: 'office@loznica.rs', kind: 'general', generalPhone: '015/879-200', page: 'https://loznica.rs/kontakt/' },
-  Lučani: { email: 'predsednik@lucani.rs', kind: 'mayor', generalPhone: '032/51-50-603', page: 'http://www.lucani.rs/kontakt/' },
+  Lučani: {
+    email: 'inspekcije@lucani.rs',
+    kind: 'inspection',
+    phone: '032/51-50-618',
+    page: 'http://www.lucani.rs/kontakt/',
+  },
   Ljig: {
     email: 'pisarnicaljig@gmail.com',
     kind: 'inspection',
