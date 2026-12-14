@@ -17,7 +17,7 @@ from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.mail import EmailMessage
 from django.db import transaction
-from django.db.models import BigIntegerField, Case, Count, F, OuterRef, Q, Subquery, When
+from django.db.models import BigIntegerField, Case, Count, Exists, F, OuterRef, Q, Subquery, When
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework.exceptions import ParseError
@@ -292,6 +292,7 @@ def conversations():
         draft_id=Subquery(drafts.values("pk")[:1]),
         draft_automatic=Subquery(drafts.values("automatic")[:1]),
         message_count=Coalesce(Subquery(count), 0),
+        is_unopened=Exists(same.filter(incoming=True, opened_at=None)),
     )
 
 

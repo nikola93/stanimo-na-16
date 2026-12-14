@@ -78,6 +78,8 @@ class Report(models.Model):
     )
     status = models.CharField("status", max_length=20, choices=Status, default=Status.NEW)
     created_at = models.DateTimeField("primljena", auto_now_add=True)
+    # When somebody first opened it in the admin. Until then it counts as new in the menu.
+    opened_at = models.DateTimeField("otvorena", null=True, editable=False)
     # One building can have many reports and one public article about it.
     case = models.ForeignKey(
         "cases.Case",
@@ -236,6 +238,8 @@ class Message(models.Model):
     text = models.TextField("tekst")
     message_id = models.CharField(max_length=995, blank=True, editable=False)
     created_at = models.DateTimeField("stigla ili napravljena", auto_now_add=True)
+    # The same as in Report, for received emails.
+    opened_at = models.DateTimeField("otvorena", null=True, editable=False)
     # When a person asked the assistant to write an answer to this email.
     answer_requested_at = models.DateTimeField(null=True, editable=False)
     # The same as in Petition.

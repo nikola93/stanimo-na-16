@@ -16,6 +16,7 @@ export const inspectionsPage = {
     inspector: 'Službena adresa građevinskog inspektora.',
     head: 'Službena adresa rukovodioca odeljenja u kom je inspekcija.',
     department: 'Adresa odeljenja u kom je inspekcija.',
+    service: 'Adresa servisnog centra, koji prosleđuje predstavku građevinskoj inspekciji.',
     general: 'Opšta adresa, jer posebnu za inspekciju nismo našli. Navedite da je predstavka za građevinsku inspekciju.',
     mayor: 'Adresa predsednika opštine, jer drugu nismo našli. Navedite da je predstavka za građevinsku inspekciju.',
   } satisfies Record<EmailKind, string>,

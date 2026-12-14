@@ -13,6 +13,7 @@ EMAIL_NOTES = {
     "inspector": "Službena adresa građevinskog inspektora.",
     "head": "Službena adresa rukovodioca odeljenja u kom je inspekcija.",
     "department": "Adresa odeljenja u kom je inspekcija.",
+    "service": "Adresa servisnog centra, koji prosleđuje predstavku građevinskoj inspekciji.",
     "general": "Opšta adresa, jer posebnu za inspekciju nismo našli.",
     "mayor": "Adresa predsednika opštine, jer drugu nismo našli.",
 }

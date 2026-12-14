@@ -4,7 +4,7 @@
 import data from '../../../backend/reports/inspections.json' with { type: 'json' }
 
 /** Whose address it is, because most municipalities do not publish one for the building inspection itself. */
-export type EmailKind = 'inspection' | 'inspector' | 'head' | 'department' | 'general' | 'mayor'
+export type EmailKind = 'inspection' | 'inspector' | 'head' | 'department' | 'service' | 'general' | 'mayor'
 
 export interface InspectionContact {
   email?: string

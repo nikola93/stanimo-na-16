@@ -10,7 +10,11 @@ const names = Object.keys(inspections)
 const selected = ref('')
 const contact = computed(() => inspections[selected.value])
 
-const phoneHref = (phone: string) => `tel:+381${phone.replace(/\D/g, '').slice(1)}`
+// Short numbers, such as 11011 in Belgrade, have no area code and work only without the country code.
+const phoneHref = (phone: string) => {
+  const digits = phone.replace(/\D/g, '')
+  return digits.startsWith('0') ? `tel:+381${digits.slice(1)}` : `tel:${digits}`
+}
 </script>
 
 <template>

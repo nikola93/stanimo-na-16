@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import date, timedelta
 from decimal import Decimal
 from email.message import EmailMessage
@@ -240,6 +241,8 @@ class ReportApiTests(TestCase):
         self.client.force_login(get_user_model().objects.create_superuser("admin"))
         page = self.client.get(reverse("admin:reports_report_change", args=[report.pk]))
         self.assertContains(page, "add_id_case")
+        self.assertContains(page, '<div class="readonly">-</div>', html=True)
+        self.assertNotContains(page, "None")
         self.assertNotContains(page, "delete_id_case")
         self.client.post(
             reverse("admin:reports_report_change", args=[report.pk]),
@@ -1363,6 +1366,51 @@ class OnePetitionMigrationTests(TransactionTestCase):
         self.assertIsNone(reports.get(pk=free.pk).petition_id)
 
 
+class UnopenedTests(TestCase):
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_superuser("admin"))
+
+    def menu(self):
+        """The numbers next to the pages in the menu: reports and messages."""
+        context = self.client.get(reverse("admin:index"))
+        return [int(number) for number in re.findall(r"Još nije otvoreno: (\d+)", context.content.decode())]
+
+    def test_reports(self):
+        fields = {"building_type": "school", "municipality": "Bor", "address": "Glavna 1", "issues": ["cracks"]}
+        first, second = (Report.objects.create(building_name=name, **fields) for name in "AB")
+        changelist = reverse("admin:reports_report_changelist")
+        self.assertContains(self.client.get(changelist), 'class="unopened"', count=2)
+        self.assertEqual(self.menu(), [2])
+
+        page = self.client.get(reverse("admin:reports_report_change", args=[first.pk]))
+        # Already without the one that is open.
+        self.assertContains(page, "Još nije otvoreno: 1")
+        unopened = self.client.get(changelist, {"unopened": "yes"}).context["cl"].result_list
+        self.assertEqual(list(unopened), [second])
+        self.client.get(reverse("admin:reports_report_change", args=[second.pk]))
+        self.assertEqual(self.menu(), [])
+
+    def test_messages_count_by_conversation(self):
+        petition = Petition.objects.create(municipality="Bor", building="Škola", text="Tekst", sent_at=timezone.now())
+        for _ in range(2):
+            message = Message.objects.create(incoming=True, address="a@example.com", text="Da.", petition=petition)
+        other = Message.objects.create(incoming=True, address="b@example.com", text="Ne.")
+        make_answer(other)
+        changelist = reverse("admin:reports_message_changelist")
+        self.assertEqual(self.menu(), [2])
+        self.assertContains(self.client.get(changelist), 'class="unopened"', count=2)
+
+        self.client.get(reverse("admin:reports_message_change", args=[message.pk]))
+        self.assertEqual(self.client.get(changelist, {"unopened": "yes"}).context["cl"].result_count, 1)
+        self.client.get(reverse("admin:reports_message_change", args=[other.pk]))
+        self.assertEqual(self.menu(), [])
+
+        Message.objects.create(incoming=True, address="a@example.com", text="Opet.", petition=petition)
+        self.assertEqual(self.menu(), [1])
+        self.client.get(reverse("admin:reports_petition_change", args=[petition.pk]))
+        self.assertEqual(self.menu(), [])
+
+
 class ConversationListTests(TestCase):
     def setUp(self):
         self.client.force_login(get_user_model().objects.create_superuser("admin"))
@@ -1517,7 +1565,9 @@ class InspectionTests(SimpleTestCase):
                 local = inspections_for(municipality)[0]
                 self.assertTrue(local.page.startswith("http"))
                 self.assertTrue(local.note)
-        self.assertEqual(inspections_for("Beograd: Zemun")[0].name, "Građevinska inspekcija, Beograd")
+        belgrade = inspections_for("Beograd: Zemun")[0]
+        self.assertEqual(belgrade.name, "Građevinska inspekcija, Beograd")
+        self.assertIn("servisnog centra", belgrade.note)
 
     def test_every_address_says_whose_it_is(self):
         for name, contact in CONTACTS["municipal"].items():

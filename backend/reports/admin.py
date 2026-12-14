@@ -14,6 +14,7 @@ from django.db.models import Count, Exists, F, OuterRef, Subquery
 from django.http import FileResponse, HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import path, reverse
+from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.utils.text import Truncator
@@ -178,6 +179,34 @@ class MessageFilter(admin.SimpleListFilter):
         return queryset
 
 
+class UnopenedFilter(admin.SimpleListFilter):
+    title = "otvaranje"
+    parameter_name = "unopened"
+
+    def lookups(self, request, model_admin):
+        return [("yes", "Još nije otvoreno")]
+
+    def queryset(self, request, queryset):
+        if not self.value():
+            return queryset
+        return queryset.filter(is_unopened=True) if queryset.model is Message else queryset.filter(opened_at=None)
+
+
+def mark_opened(request, queryset):
+    """Takes what is shown on a page out of the number in the menu."""
+    if request.method == "GET":
+        queryset.filter(opened_at=None).update(opened_at=timezone.now())
+
+
+def with_dot(text, is_unopened):
+    if not is_unopened:
+        return text
+    return format_html(
+        '<span class="unopened" title="Još nije otvoreno"><span class="visually-hidden">Neotvoreno: </span></span>{}',
+        text,
+    )
+
+
 def deliver(request, name, send, *args):
     """Sends a saved draft, and says so if it fails."""
     if not can_send():
@@ -306,6 +335,7 @@ class ReportAdmin(GroupedAdmin):
     show_facets = admin.ShowFacets.ALWAYS
     list_filter = [
         "status",
+        UnopenedFilter,
         ("case", CaseFilter),
         PetitionFilter,
         MunicipalityFilter,
@@ -351,7 +381,7 @@ class ReportAdmin(GroupedAdmin):
     # Sorted as a number, so that 10 is after 9.
     @admin.display(description="broj prijave", ordering="pk")
     def number(self, report):
-        return report.reference
+        return with_dot(report.reference, not report.opened_at)
 
     @admin.display(description="fotografije", ordering="photo_count")
     def photo_count(self, report):
@@ -371,7 +401,7 @@ class ReportAdmin(GroupedAdmin):
 
     @admin.display(description="predstavka", ordering=BY_PETITION)
     def petition_link(self, report):
-        return petition_link(report.petition)
+        return petition_link(report.petition) or "-"
 
     @admin.display(description="mesto na mapi")
     def map_link(self, report):
@@ -395,7 +425,9 @@ class ReportAdmin(GroupedAdmin):
         return super().changelist_view(request, {"title": "Prijave", **(extra_context or {})})
 
     def change_view(self, request, object_id, form_url="", extra_context=None):
-        return super().change_view(request, object_id, form_url, {"title": "Prijava", **(extra_context or {})})
+        response = super().change_view(request, object_id, form_url, {"title": "Prijava", **(extra_context or {})})
+        mark_opened(request, Report.objects.filter(pk=unquote(object_id)))
+        return response
 
     def save_model(self, request, report, form, change):
         super().save_model(request, report, form, change)
@@ -622,7 +654,10 @@ class PetitionAdmin(GroupedAdmin):
             context["case"] = case_of(petition)
         if petition and petition.sent_at:
             context["conversation"] = conversation(petition)
-        return super().change_view(request, object_id, form_url, context | (extra_context or {}))
+        response = super().change_view(request, object_id, form_url, context | (extra_context or {}))
+        if petition and petition.sent_at:
+            mark_opened(request, petition.messages.filter(incoming=True))
+        return response
 
     def save_model(self, request, petition, form, change):
         # From now on only people change it, not the daily job.
@@ -729,7 +764,7 @@ class MessageAdmin(admin.ModelAdmin):
         "last_message",
         "last_time",
     ]
-    list_filter = [MessageMunicipalityFilter, MessageFilter]
+    list_filter = [MessageMunicipalityFilter, MessageFilter, UnopenedFilter]
     list_select_related = ["petition"]
     ordering = [MESSAGE_TIME.desc()]
     show_facets = admin.ShowFacets.ALWAYS
@@ -758,7 +793,7 @@ class MessageAdmin(admin.ModelAdmin):
 
     @admin.display(description="prepiska")
     def title(self, message):
-        return str(message.petition or message)
+        return with_dot(str(message.petition or message), message.is_unopened)
 
     @admin.display(description="predstavka", ordering="petition")
     def petition_link(self, message):
@@ -840,7 +875,11 @@ class MessageAdmin(admin.ModelAdmin):
                 and message.answers
                 and not message.answers.drafts.filter(sent_at__isnull=False).exists()
             )
-        return super().change_view(request, object_id, form_url, context | (extra_context or {}))
+        response = super().change_view(request, object_id, form_url, context | (extra_context or {}))
+        if message:
+            shown = same_conversations(Message.objects.filter(pk=message.pk))
+            mark_opened(request, shown.filter(incoming=True))
+        return response
 
     def save_model(self, request, message, form, change):
         # From now on only people change it, not the daily job.
