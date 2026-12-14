@@ -1,6 +1,6 @@
 // All landing page copy lives here, so text and images can change without touching components.
 // The copy is a first draft and is meant to be replaced.
-// Text rendered with RichText supports **bold**.
+// Text rendered with RichText supports **bold** and footnote markers [^1] (link to #napomena-1).
 
 export interface PageImage {
   /** Path under /public, e.g. "/images/stanica.jpg". Leave empty to show a placeholder. */
@@ -70,7 +70,8 @@ export const buildings = {
 export const demands = {
   title: 'Zahtevamo',
   items: [
-    { title: 'Pregledajte objekte.', text: 'Pošaljite nadležne inspekcije na teren, prvo u najprometnije javne objekte, škole i bolnice.' },
+    { title: 'Pregledajte objekte. Angažujte inženjere.', text: 'Škole, bolnice, stanice i drugi javni objekti moraju da angažuju licencirane inženjere da provere stanje konstrukcije, prvo u najprometnijim objektima.' },
+    { title: 'Kontrolišite one koji to ne urade.', text: 'Inspekcija mora da proveri da li upravljači održavaju svoje objekte, i da kazni i zatvori tamo gde ne održavaju.' },
     { title: 'Objavite nalaze.', text: 'Građani imaju pravo da znaju u kakvom je stanju zgrada u koju ulaze.' },
     { title: 'Zatvorite ono što nije bezbedno.', text: 'Objekat koji ugrožava ljude ne sme da radi dok se ne popravi.' },
     { title: 'Odredite rok i odgovornu osobu.', text: 'Svaki utvrđen nedostatak mora da ima datum popravke i ime onoga ko za nju odgovara.' },
@@ -82,8 +83,20 @@ export const capacity = {
   paragraphs: [
     'Ako država nema dovoljno kapaciteta da inspekcije obave svoj posao, zahtevamo da se ti kapaciteti **po hitnom postupku** višestruko povećaju.',
     'Zahtevamo da se odmah raspišu javni konkursi za inspektore, sa jasnim uslovima i rokovima. Izbor kandidata, stručni ispiti i obuka moraju da se organizuju bez odlaganja, a da se pritom ne snize kriterijumi struke.',
-    'Inspekcije moraju da stignu u svaki deo zemlje, obiđu potencijalno nebezbedne objekte, zvanično utvrde koji su nebezbedni i zatvore ih pre nego što neko strada.',
+    'Inspekcije moraju da stignu u svaki deo zemlje, da provere da li upravljači redovno proveravaju svoje objekte i da zatvore one koji su nebezbedni pre nego što neko strada.',
+    'U Srbiji ima više od 3.000 inženjera sa aktivnom licencom za konstrukcije. Beograd ih ima 1.222,[^1] a građevinskih inspektora 33.[^2] **Stručnjaka ima, samo niko nije obavezan da ih pozove.**',
     'Manjak inspektora nije opravdanje za objekat koji niko nije pregledao.',
+  ],
+  // Referenced from the paragraphs as [^1], [^2], …
+  footnotes: [
+    {
+      text: 'Inženjeri sa aktivnom licencom 310, 311, 410 ili 411 i upisanom opštinom u Beogradu. Registar Inženjerske komore Srbije, stanje 14. 12. 2026.',
+      href: 'https://www.ingkomora.rs/clanovi/pretraga-clanova',
+    },
+    {
+      text: 'Građevinski inspektori zaposleni u Sekretarijatu za inspekcijske poslove Grada Beograda, jul 2021. Srbija Danas.',
+      href: 'https://www.sd.rs/vesti/beograd/beograd-inspektori-kontrola-divlj-gradnje-ugostiteljstvo-turizam-oglasi-posao-gradska-uprava-2021-07-05',
+    },
   ],
   // Time-sensitive: remove or reword once a new government is elected.
   appeal: {
@@ -96,7 +109,8 @@ export const accountability = {
   title: 'Odgovornost',
   lead: 'Ko potpiše da je objekat bezbedan, odgovara za taj potpis.',
   paragraphs: [
-    'Ako inspekcija nebezbedan objekat proglasi ispravnim, odgovorna je za posledice takvog nalaza.',
+    'Ako inspekcija dobije upozorenje da objekat nije bezbedan, a ne postupi, odgovorna je za to što nije postupila.',
+    'Ako inženjer ili komisija za tehnički pregled potpiše da je nebezbedan objekat ispravan, onda oni odgovaraju za posledice tog potpisa.',
     'Ako se u objektu koji je dobio saglasnost ubrzo dogodi nesreća, mora da se utvrdi ko ga je pregledao, šta je zatekao i na osnovu čega je saglasnost data.',
     'Zato svaki nalaz mora da bude javan, obrazložen i potpisan imenom i prezimenom.',
   ],

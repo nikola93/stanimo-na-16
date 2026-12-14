@@ -20,6 +20,7 @@ export const router = createRouter({
     { path: '/slucajevi', component: () => import('./pages/CasesPage.vue'), meta: { title: casesPage.title } },
     // The case page sets its own title once the case is loaded.
     { path: '/slucajevi/:slug', component: () => import('./pages/CasePage.vue'), props: true, meta: { title: casesPage.title } },
+    { path: '/slucajevi/:slug/prepiska', component: () => import('./pages/CorrespondencePage.vue'), props: true, meta: { title: casesPage.correspondence.title } },
     { path: '/:path(.*)*', redirect: '/' },
   ],
   scrollBehavior: (to, _from, savedPosition) => savedPosition ?? (to.hash ? { el: to.hash } : { top: 0 }),

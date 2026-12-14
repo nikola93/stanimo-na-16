@@ -15,6 +15,36 @@ export interface CaseSource {
   published_on: string | null
 }
 
+/** A request (petition) that we sent to the inspections about the building. */
+export interface CasePetition {
+  id: number
+  sent_on: string
+  /** Names of the inspections. */
+  to: string[]
+  deadline: string
+  status: 'waiting' | 'answered' | 'overdue'
+  answered_on: string | null
+}
+
+export interface CorrespondenceMessage {
+  /** ISO date and time. */
+  at: string
+  kind: 'petition' | 'receipt' | 'answer' | 'followup'
+  /** The domain of the inspection, never a whole address. */
+  address: string
+  /** Without personal data. Empty if a person has hidden the text. */
+  subject: string
+  text: string
+  attachments: number
+}
+
+export interface Correspondence {
+  slug: string
+  title: string
+  place: string
+  petitions: (CasePetition & { messages: CorrespondenceMessage[] })[]
+}
+
 export interface CaseArticle {
   slug: string
   title: string
@@ -27,6 +57,8 @@ export interface CaseArticle {
   sections: { title: string; paragraphs: string[] }[]
   demands: string[]
   sources: CaseSource[]
+  /** Empty unless the case shows them. Missing in an older cases.json of the preview. */
+  petitions?: CasePetition[]
 }
 
 let loaded: Promise<CaseArticle[]> | undefined
@@ -44,4 +76,13 @@ export function fetchCases(): Promise<CaseArticle[]> {
     throw error
   })
   return loaded
+}
+
+/** Everything that we sent to the inspections about a case, and what they answered. Not in the preview. */
+export async function fetchCorrespondence(slug: string): Promise<Correspondence | null> {
+  if (isPreview) return null
+  const response = await fetch(`/api/cases/${encodeURIComponent(slug)}/prepiska/`)
+  if (response.status === 404) return null
+  if (!response.ok) throw new Error(`Unexpected status ${response.status}`)
+  return response.json()
 }

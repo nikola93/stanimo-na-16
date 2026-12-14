@@ -1,4 +1,5 @@
 import tempfile
+from datetime import timedelta
 from io import BytesIO, StringIO
 from pathlib import Path
 
@@ -7,7 +8,10 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 from PIL import ExifTags, Image
+
+from reports.models import Message, Petition, Report
 
 from .models import Case
 
@@ -85,6 +89,92 @@ class CaseTests(TestCase):
         self.assertEqual([event["text"] for event in case["events"]], ["Prvo.", "Drugo."])
         self.assertEqual([source["publisher"] for source in case["sources"]], ["Noviji", "Stariji", "Bez datuma"])
         self.assertIsNone(case["image"])
+
+    def test_publishes_the_correspondence_without_private_data(self):
+        def petition(days_ago):
+            sent = Petition.objects.create(
+                building="Stanica",
+                municipality="Novi Sad",
+                inspections=["municipal", "republic"],
+                subject="Predstavka",
+                text="Pukotina iznad ulaza. Odgovor na predstavke@bezbednagradnja.org.",
+                sent_at=timezone.now() - timedelta(days=days_ago),
+                sent_to=["gradjevinska@inspekcija.novisad.rs"],
+            )
+            Report.objects.create(
+                building_type="transport",
+                building_name="Stanica",
+                municipality="Novi Sad",
+                address="Bulevar 1",
+                issues=["cracks"],
+                description="Pukotina.",
+                case=self.case,
+                petition=sent,
+            )
+            return sent
+
+        def received(petition, address, days_ago, text="Odgovor.", **fields):
+            message = Message.objects.create(
+                petition=petition, incoming=True, address=address, subject="Re: Predstavka", text=text, **fields
+            )
+            Message.objects.filter(pk=message.pk).update(created_at=timezone.now() - timedelta(days=days_ago))
+
+        answered = petition(days_ago=40)
+        received(answered, "pisarnica@inspekcija.novisad.rs", 39, is_receipt=True)
+        received(answered, "neko@example.org", 38)
+        received(
+            answered,
+            "inspektor@inspekcija.novisad.rs",
+            20,
+            text="Poštovani Nikola Jovanoviću,\n"
+            "inspektor Marković je izašao na teren 12.12.2026. u predmetu 351-12/2026, "
+            "u OŠ „Vuk Karadžić“ u Novom Sadu.\n"
+            "Pozovite 021/123-4567 ili +381 64 123 4567, JMBG 0101990800001.\n"
+            "S poštovanjem,\nJelena Ristovski\nGradska uprava\n"
+            "\nOn Mon, 1 Dec 2026, Stanimo na 16 <predstavke@bezbednagradnja.org> wrote:\n> Tajni citat.",
+        )
+        received(answered, "inspektor@inspekcija.novisad.rs", 10, text="Sakriveno.")
+        overdue = petition(days_ago=31)
+        received(overdue, "pisarnica@inspekcija.novisad.rs", 30, is_receipt=True)
+        petition(days_ago=2)
+        Petition.objects.create(building="Nacrt", municipality="Novi Sad", text="Nije poslata.")
+
+        petitions = self.client.get(self.url).json()[0]["petitions"]
+        self.assertEqual([item["status"] for item in petitions], ["answered", "overdue", "waiting"])
+        first = petitions[0]
+        self.assertEqual(first["to"], ["Građevinska inspekcija, Novi Sad", "Republička građevinska inspekcija"])
+        today = timezone.localdate()
+        self.assertEqual(first["deadline"], str(today - timedelta(days=10)))
+        self.assertEqual(first["answered_on"], str(today - timedelta(days=20)))
+
+        self.login()
+        hidden = Message.objects.get(text="Sakriveno.")
+        hide = reverse("admin:reports_message_publish", args=[hidden.pk])
+        self.assertRedirects(
+            self.client.post(hide, {"hide": "1"}), reverse("admin:reports_petition_change", args=[answered.pk])
+        )
+        page = self.client.get(reverse("admin:reports_petition_change", args=[answered.pk]))
+        self.assertContains(page, "Sakrij tekst", count=3)
+        self.assertContains(page, "Ponovo objavi tekst", count=1)
+
+        url = reverse("case-correspondence", args=["stanica"])
+        messages = self.client.get(url).json()["petitions"][0]["messages"]
+        self.assertEqual([item["kind"] for item in messages], ["petition", "receipt", "answer", "answer"])
+        self.assertEqual(messages[0]["address"], "inspekcija.novisad.rs")
+        self.assertEqual(messages[0]["text"], "Pukotina iznad ulaza. Odgovor na [adresa uklonjena].")
+        self.assertEqual(
+            messages[2]["text"],
+            "Poštovani [ime uklonjeno],\n"
+            "inspektor [ime uklonjeno] je izašao na teren 12.12.2026. u predmetu 351-12/2026, "
+            "u OŠ „Vuk Karadžić“ u Novom Sadu.\n"
+            "Pozovite [telefon uklonjen] ili [telefon uklonjen], JMBG [broj uklonjen].\n"
+            "S poštovanjem,\n[potpis uklonjen]",
+        )
+        self.assertEqual(messages[3]["text"], "")
+        self.assertNotIn("neko@", str(messages))
+
+        Case.objects.filter(pk=self.case.pk).update(is_published=False)
+        self.assertEqual(self.client.get(url).status_code, 404)
 
     def test_image_is_public_without_metadata_and_replaced_files_are_deleted(self):
         self.login()

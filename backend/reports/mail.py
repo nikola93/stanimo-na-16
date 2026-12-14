@@ -9,7 +9,7 @@ import re
 import secrets
 from email import policy
 from email.parser import BytesParser
-from email.utils import parseaddr
+from email.utils import make_msgid, parseaddr
 from html.parser import HTMLParser
 from urllib.request import Request, urlopen
 
@@ -157,6 +157,36 @@ def find_petition(subject, text, address):
     return None
 
 
+REPLY_PREFIX = re.compile(r"^\s*((re|aw|fw|fwd|odg|odgovor|одг|одговор)\s*:\s*)+", re.IGNORECASE)
+
+
+def bare_subject(subject):
+    return " ".join(REPLY_PREFIX.sub("", subject).split()).casefold()
+
+
+def find_request(email, subject):
+    """Our sent message without a petition that an email answers: by the headers of the email, or by its subject."""
+    sent = Message.objects.filter(incoming=False, sent_at__isnull=False, petition=None)
+    ids = f"{header(email, 'In-Reply-To')} {header(email, 'References')}".split()
+    if ids and (earlier := sent.filter(message_id__in=ids).order_by("-sent_at").first()):
+        if earlier.request:
+            return earlier.request
+        if earlier.is_request:
+            return earlier
+    # Many offices answer from another address and without these headers, but keep the subject.
+    bare = bare_subject(subject)
+    if bare:
+        requests = [
+            request
+            for request in sent.filter(answers=None, request=None).only("pk", "subject")
+            if bare_subject(request.subject) == bare
+        ]
+        # With more than one, a person decides.
+        if len(requests) == 1:
+            return requests[0]
+    return None
+
+
 def receive(raw):
     email = BytesParser(policy=policy.default).parsebytes(raw)
     message_id = clean(header(email, "Message-ID"), 995)
@@ -168,10 +198,12 @@ def receive(raw):
     body = email.get_body(("plain", "html"))
     text = clean(content(body), MAX_TEXT) if body else ""
     address = clean(address.lower(), 254)
+    petition = find_petition(subject, text, address)
     with transaction.atomic():
         message = Message.objects.create(
             incoming=True,
-            petition=find_petition(subject, text, address),
+            petition=petition,
+            request=None if petition else find_request(email, subject),
             address=address,
             name=clean(name, 200),
             subject=subject,
@@ -192,6 +224,7 @@ def make_answer(message, text="", automatic=False):
         incoming=False,
         petition=message.petition,
         answers=message,
+        request=message.request,
         address=message.address,
         name=message.name,
         subject=subject[:700],
@@ -248,6 +281,9 @@ def send_answer(message, user):
     """Sends a draft and records it. Raises an error if it is not accepted."""
     # See send_petition().
     headers = {"Resend-Idempotency-Key": f"message-{message.pk}-{message.created_at:%Y%m%d%H%M%S}"}
+    # Our own id, so that an answer that names it in In-Reply-To finds this message, see find_request().
+    message.message_id = make_msgid(domain=parseaddr(settings.PETITION_SENDER)[1].rpartition("@")[2] or None)
+    headers["Message-ID"] = message.message_id
     if message.answers and message.answers.message_id:
         # Puts both emails into one conversation.
         headers |= {"In-Reply-To": message.answers.message_id, "References": message.answers.message_id}
@@ -265,9 +301,11 @@ def send_answer(message, user):
 
 MESSAGE_TIME = Coalesce("sent_at", "created_at")
 # One number for all emails about the same petition. Petitions are negative, so that they are never equal to an email.
-# An email without a petition is a conversation of its own, with its answers.
+# An email without a petition is a conversation of its own, with its answers, and so is a request of ours with
+# the replies to it.
 CONVERSATION = Case(
     When(petition__isnull=False, then=F("petition_id") * -1),
+    When(request__isnull=False, then=F("request_id")),
     default=Coalesce("answers_id", "pk"),
     output_field=BigIntegerField(),
 )
@@ -301,8 +339,8 @@ def conversation(petition=None, message=None):
     if petition:
         emails = petition.messages.all()
     else:
-        first = message.answers or message
-        emails = Message.objects.filter(Q(pk=first.pk) | Q(answers=first))
+        first = message.request or message.answers or message
+        emails = Message.objects.filter(Q(pk=first.pk) | Q(answers=first) | Q(request=first))
     emails = emails.select_related("petition").prefetch_related("attachments", "drafts")
     emails = sorted(emails, key=lambda email: email.sent_at or email.created_at)
     finished = [email for email in emails if email.incoming or email.sent_at]

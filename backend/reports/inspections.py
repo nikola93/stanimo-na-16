@@ -34,6 +34,22 @@ class Inspection:
         return self.name
 
 
+def inspection_places():
+    """The places that have their own building inspection: every municipality, but Belgrade only once."""
+    return sorted(CONTACTS["municipal"])
+
+
+def place_of_address(address):
+    """The place whose inspection uses the domain of this address, if only one does."""
+    domain = address.rpartition("@")[2].lower()
+    places = [
+        place
+        for place, contact in CONTACTS["municipal"].items()
+        if contact.get("email", "").rpartition("@")[2].lower() == domain
+    ]
+    return places[0] if domain and len(places) == 1 else ""
+
+
 def inspection_place(municipality):
     """The building inspection in Belgrade belongs to the city, not to its municipalities."""
     return "Beograd" if municipality.startswith("Beograd: ") else municipality

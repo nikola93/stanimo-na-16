@@ -16,6 +16,9 @@ from .municipalities import MUNICIPALITIES
 
 # The job in the cloud usually needs a few minutes.
 ANSWER_WAIT = timedelta(minutes=15)
+# An office must answer a request for information of public importance within 15 days. It can extend this to
+# 40 days if it says so within the 15 (Zakon o slobodnom pristupu informacijama od javnog značaja, član 16).
+INFORMATION_DEADLINE = timedelta(days=15)
 
 
 def municipality_choices():
@@ -189,6 +192,9 @@ class Petition(models.Model):
     created_at = models.DateTimeField("napravljena", auto_now_add=True)
     # Made by the daily job, see assistant.py, and not yet saved by a person.
     automatic = models.BooleanField("automatski nacrt", default=False, editable=False)
+    # The page of a published case shows the text without personal data, see cases/correspondence.py.
+    # A person can hide it if something was not removed.
+    hide_text = models.BooleanField("tekst sakriven", default=False, editable=False)
 
     sent_at = models.DateTimeField("poslata", null=True, blank=True, editable=False)
     sent_to = ArrayField(models.EmailField(), verbose_name="poslata na", default=list, editable=False)
@@ -231,6 +237,19 @@ class Message(models.Model):
     answers = models.ForeignKey(
         "self", verbose_name="odgovor na", null=True, on_delete=models.SET_NULL, related_name="drafts", editable=False
     )
+    # Only for a request without a petition, see is_request. A city, not a part of Belgrade.
+    municipality = models.CharField("opština ili grad", max_length=60, blank=True)
+    # A message that we sent without a petition, such as a request for information, and that this one is about:
+    # a reply to it, or our answer to such a reply. See is_request.
+    request = models.ForeignKey(
+        "self",
+        verbose_name="zahtev",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="replies",
+        help_text="Naša poruka bez predstavke, na primer zahtev za informacije, na koju se ova poruka odnosi.",
+    )
     # The other side: who sent it, or who it is sent to.
     address = models.EmailField("adresa", editable=False)
     name = models.CharField("ime", max_length=200, blank=True, editable=False)
@@ -238,6 +257,14 @@ class Message(models.Model):
     text = models.TextField("tekst")
     message_id = models.CharField(max_length=995, blank=True, editable=False)
     created_at = models.DateTimeField("stigla ili napravljena", auto_now_add=True)
+    # A received email that only confirms that the petition arrived. It does not count as the answer on the site.
+    is_receipt = models.BooleanField(
+        "samo potvrda prijema",
+        default=False,
+        help_text="Na primer automatski odgovor ili broj predmeta. Na sajtu se ne računa kao odgovor inspekcije.",
+    )
+    # See hide_text in Petition.
+    hide_text = models.BooleanField("tekst sakriven", default=False, editable=False)
     # The same as in Report, for received emails.
     opened_at = models.DateTimeField("otvorena", null=True, editable=False)
     # When a person asked the assistant to write an answer to this email.
@@ -288,6 +315,25 @@ class Message(models.Model):
         """Whether the assistant is still writing. After a while a person can ask again."""
         requested = self.answer_requested_at
         return bool(requested) and timezone.now() - requested < ANSWER_WAIT and not self.has_answer
+
+    @property
+    def is_request(self):
+        """A message of ours that starts a conversation without a petition, such as a request for information."""
+        return not self.incoming and not self.petition_id and not self.answers_id and not self.request_id
+
+    @property
+    def request_state(self):
+        """Whether a sent request was answered in time, or None for other messages."""
+        if not self.is_request or not self.sent_at:
+            return None
+        deadline = timezone.localdate(self.sent_at) + INFORMATION_DEADLINE
+        answers = [reply for reply in self.replies.all() if reply.incoming and not reply.is_receipt]
+        if answers:
+            first = min(answers, key=lambda reply: reply.created_at)
+            return f"Odgovoreno {date_format(timezone.localtime(first.created_at), 'j.n.Y.')}"
+        if timezone.localdate() > deadline:
+            return f"Rok istekao {date_format(deadline, 'j.n.Y.')}, bez odgovora"
+        return f"Čeka odgovor do {date_format(deadline, 'j.n.Y.')}"
 
     @property
     def is_from_recipient(self):

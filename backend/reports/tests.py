@@ -811,6 +811,8 @@ class MailTests(TestCase):
         email["From"] = sender
         email["Subject"] = headers.pop("subject", "Re: Predstavka")
         email["Message-ID"] = headers.pop("message_id", "<1@novisad.example>")
+        if in_reply_to := headers.pop("in_reply_to", ""):
+            email["In-Reply-To"] = in_reply_to
         email.set_content(headers.pop("text", "Izlazimo na teren."))
         if html:
             email.set_content(html, subtype="html")
@@ -829,6 +831,104 @@ class MailTests(TestCase):
             with self.subTest(key=key), override_settings(MAIL_KEY=setting):
                 self.assertEqual(self.receive(key=key).status_code, 403)
         self.assertFalse(Message.objects.exists())
+
+    @override_settings(RESEND_API_KEY="test")
+    def test_a_request_without_a_petition_has_a_deadline_and_finds_its_replies(self):
+        request = Message.objects.create(
+            incoming=False, address="pisarnica@beograd.example", subject="Zahtev za informacije", text="Molimo."
+        )
+        self.assertIsNone(request.request_state)
+        url = reverse("admin:reports_message_change", args=[request.pk])
+        self.client.post(url, {"address": request.address, "subject": request.subject, "text": "Molimo.", "_send": ""})
+        request.refresh_from_db()
+        [sent] = mail.outbox
+        self.assertTrue(request.message_id)
+        self.assertEqual(sent.extra_headers["Message-ID"], request.message_id)
+        deadline = timezone.localdate(request.sent_at) + timedelta(days=15)
+        self.assertEqual(request.request_state, f"Čeka odgovor do {deadline.day}.{deadline.month}.{deadline.year}.")
+        self.assertContains(self.client.get(reverse("admin:reports_message_changelist")), "Čeka odgovor do")
+
+        # A receipt from another address, found by the subject, does not count as the answer.
+        self.receive(
+            sender="Servis <servis@beograd.example>", subject="Odg: RE: Zahtev  za informacije", message_id="<2@x>"
+        )
+        receipt = Message.objects.get(message_id="<2@x>")
+        self.assertEqual((receipt.request, receipt.petition), (request, None))
+        receipt.is_receipt = True
+        receipt.save()
+        Message.objects.filter(pk=request.pk).update(sent_at=timezone.now() - timedelta(days=16))
+        request.refresh_from_db()
+        self.assertTrue(request.request_state.startswith("Rok istekao"))
+
+        # The answer names our message, although its subject is different.
+        self.receive(
+            sender="Pisarnica <pisarnica@beograd.example>",
+            subject="Dopis",
+            in_reply_to=request.message_id,
+            message_id="<3@x>",
+        )
+        answer = Message.objects.get(message_id="<3@x>")
+        self.assertEqual(answer.request, request)
+        self.assertTrue(request.request_state.startswith("Odgovoreno"))
+
+        # Our answer to it stays in the same conversation, and there is one row in the list.
+        draft = make_answer(answer, "Hvala.")
+        self.assertEqual(draft.request, request)
+        page = self.client.get(reverse("admin:reports_message_change", args=[draft.pk]))
+        self.assertContains(page, "Molimo.")
+        self.assertContains(page, "Odgovoreno")
+        changelist = self.client.get(reverse("admin:reports_message_changelist"))
+        self.assertContains(changelist, '"field-petition_link">Bez predstavke', count=1)
+
+        # Other emails without a petition and with another subject stay alone.
+        self.receive(sender="Neko <neko@drugi.example>", subject="Pitanje", message_id="<4@x>")
+        self.assertIsNone(Message.objects.get(message_id="<4@x>").request)
+
+    def test_a_request_has_its_place_in_the_list(self):
+        request = Message.objects.create(incoming=False, address="ovlascenolice@beograd.gov.rs", subject="Zahtev")
+        url = reverse("admin:reports_message_change", args=[request.pk])
+        self.assertContains(self.client.get(url), '<option value="Beograd" selected>')
+        data = {"address": request.address, "municipality": "Beograd", "subject": "Zahtev", "text": "Molimo."}
+        self.client.post(url, data | {"_save": ""})
+        request.refresh_from_db()
+        self.assertEqual(request.municipality, "Beograd")
+
+        changelist = reverse("admin:reports_message_changelist")
+        self.assertContains(self.client.get(changelist), '<td class="field-municipality">Beograd</td>')
+        self.assertContains(self.client.get(changelist, {"municipality": "beograd"}), "Zahtev")
+        self.assertNotContains(self.client.get(changelist, {"municipality": "nis"}), "Zahtev")
+        # A petition still has no place to choose.
+        answer = make_answer(Message.objects.create(incoming=True, petition=self.petition, address="a@b.example"))
+        page = self.client.get(reverse("admin:reports_message_change", args=[answer.pk]))
+        self.assertNotContains(page, 'id="id_municipality"')
+
+    @override_settings(RESEND_API_KEY="test")
+    def test_writes_a_new_message_without_a_petition(self):
+        changelist = reverse("admin:reports_message_changelist")
+        self.assertContains(self.client.get(changelist), "Nova poruka")
+        self.assertEqual(self.client.get(reverse("admin:reports_message_new_request")).status_code, 405)
+        response = self.client.post(reverse("admin:reports_message_new_request"))
+        message = Message.objects.get()
+        url = reverse("admin:reports_message_change", args=[message.pk])
+        self.assertRedirects(response, url)
+        self.assertContains(self.client.get(url), 'name="address"')
+
+        data = {"address": "ovlascenolice@beograd.gov.rs", "municipality": "Beograd", "subject": "Zahtev"}
+        data["text"] = "Molimo."
+        self.client.post(url, data | {"_send": ""})
+        message.refresh_from_db()
+        [sent] = mail.outbox
+        self.assertEqual((sent.to, message.municipality), (["ovlascenolice@beograd.gov.rs"], "Beograd"))
+        self.assertTrue(message.request_state.startswith("Čeka odgovor do"))
+
+        # Choosing the petition of a reply keeps its request.
+        self.receive(sender="Pisarnica <p@beograd.gov.rs>", subject="Re: Zahtev", message_id="<5@x>")
+        reply = Message.objects.get(message_id="<5@x>")
+        self.assertEqual(reply.request, message)
+        reply_url = reverse("admin:reports_message_change", args=[reply.pk])
+        self.client.post(reply_url, {"petition": "", "request": message.pk, "is_receipt": "on", "_save": ""})
+        reply.refresh_from_db()
+        self.assertEqual((reply.request, reply.is_receipt), (message, True))
 
     def test_saves_the_email_once(self):
         self.assertEqual(self.receive().status_code, 200)

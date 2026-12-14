@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { fetchCases, type CaseArticle } from '../api/cases'
 import CaseCover from '../components/CaseCover.vue'
 import ImageSlot from '../components/ImageSlot.vue'
+import PetitionStatus from '../components/PetitionStatus.vue'
 import RichText from '../components/RichText.vue'
 import { casesPage as copy } from '../content/casesPage'
 import { formatDate } from '../lib/dates'
@@ -14,6 +15,8 @@ const router = useRouter()
 
 const article = ref<CaseArticle>()
 const failed = ref(false)
+// The newest request decides what the top of the page says. All of them are on the page of the correspondence.
+const latest = computed(() => article.value?.petitions?.at(-1))
 
 watch(
   () => props.slug,
@@ -53,6 +56,7 @@ watch(
           {{ article.place }}<br />
           {{ copy.updated }} <time :datetime="article.updated_on">{{ formatDate(article.updated_on) }}</time>
         </p>
+        <PetitionStatus v-if="latest" :petition="latest" :slug="article.slug" class="mt-8" />
       </div>
     </header>
 

@@ -1,6 +1,7 @@
 from django.utils import timezone
 from rest_framework import serializers
 
+from .correspondence import sent_petitions, summary
 from .models import Case, CaseEvent, CaseSource
 
 
@@ -23,6 +24,7 @@ class CaseSerializer(serializers.ModelSerializer):
     demands = serializers.SerializerMethodField()
     events = CaseEventSerializer(many=True)
     sources = CaseSourceSerializer(many=True)
+    petitions = serializers.SerializerMethodField()
 
     class Meta:
         model = Case
@@ -37,6 +39,7 @@ class CaseSerializer(serializers.ModelSerializer):
             "sections",
             "demands",
             "sources",
+            "petitions",
         ]
 
     def get_updated_on(self, case):
@@ -51,6 +54,9 @@ class CaseSerializer(serializers.ModelSerializer):
             "caption": case.image_caption,
             "source": case.image_source,
         }
+
+    def get_petitions(self, case):
+        return [summary(petition) for petition in sent_petitions(case)]
 
     def get_demands(self, case):
         return [line.strip() for line in case.demands.splitlines() if line.strip()]

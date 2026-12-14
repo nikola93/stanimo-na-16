@@ -1,0 +1,13 @@
+{# Whether the text of a sent petition or email is shown on the page of its case, see publish_view() in reports/admin.py. #}
+<form method="post" action="{% if kind == "petition" %}{% url 'admin:reports_petition_publish' item.pk %}{% else %}{% url 'admin:reports_message_publish' item.pk %}{% endif %}" class="publish">
+  {% csrf_token %}
+  {% if item.hide_text %}
+  <p><strong>Tekst je sakriven.</strong> Na stranici slučaja se vidi samo da je poruka {% if kind == "petition" or not item.incoming %}poslata{% else %}stigla{% endif %}.</p>
+  <input type="hidden" name="hide" value="0">
+  <button type="submit" class="button">Ponovo objavi tekst</button>
+  {% else %}
+  <p><strong>Tekst je javan</strong> na stranici slučaja. Imena, potpisi, adrese, telefoni, dugi brojevi i citirani mejlovi se uklanjaju sami. Ako nešto promakne, sakrijte tekst.</p>
+  <input type="hidden" name="hide" value="1">
+  <button type="submit" class="button secondary">Sakrij tekst</button>
+  {% endif %}
+</form>

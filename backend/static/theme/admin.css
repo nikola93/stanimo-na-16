@@ -1183,6 +1183,22 @@ tfoot td {
   margin: 16px 0;
 }
 
+/* Whether the text is shown on the public page of the case. */
+.conversation .publish {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: center;
+  margin: 16px 0;
+  padding: 12px 16px;
+  background: var(--concrete-deep);
+}
+
+.conversation .publish p {
+  flex: 1 1 30ch;
+  margin: 0;
+}
+
 .petition select {
   width: 100%;
 }

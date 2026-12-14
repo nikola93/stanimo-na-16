@@ -9,6 +9,7 @@
   </summary>
   <p>Kome: {{ petition.sent_to|join:", " }}<br>Naslov: {{ petition.subject }}{% if petition != original %}<br><a href="{% url 'admin:reports_petition_change' petition.pk %}">Otvori predstavku</a>{% endif %}</p>
   <div class="letter">{{ petition.text }}</div>
+  {% include "admin/reports/publish.html" with item=petition kind="petition" %}
   {% if petition.photos.all %}
   <ul class="photos">
     {% for photo in petition.photos.all %}
@@ -30,6 +31,12 @@
   <p class="notice"><strong>Nije sa adrese kojoj je predstavka poslata.</strong> Svako može da piše na našu adresu i da navede broj predstavke. Pre odgovora proverite ko je pošiljalac.</p>
   {% endif %}
   <div class="letter">{{ email.text|default:"(bez teksta)" }}</div>
+  {% if email.request_state %}
+  <p class="notice"><strong>{{ email.request_state }}.</strong> Rok za odgovor na zahtev za informacije je 15 dana od prijema. Ustanova može da ga produži na 40 dana ako to javi u tih 15 dana.</p>
+  {% endif %}
+  {% if email.sent_at or email.incoming and petition and email.is_from_recipient %}
+  {% include "admin/reports/publish.html" with item=email kind="message" %}
+  {% endif %}
   {% if email.attachments.all %}
   <p><strong>Prilozi:</strong> {% for attachment in email.attachments.all %}<a href="{% url 'admin:reports_message_attachment' attachment.pk %}">{{ attachment.name }}</a> ({{ attachment.file.size|filesizeformat }}){% if not forloop.last %}, {% endif %}{% endfor %}<br><span class="help">Preuzmite samo priloge koje očekujete. Niko ih nije proverio na viruse.</span></p>
   {% endif %}

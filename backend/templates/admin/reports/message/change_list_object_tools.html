@@ -1,0 +1,9 @@
+{# A message without a petition, such as a request for information. See new_request_view() in reports/admin.py. #}
+{% if can_write %}
+<li>
+  <form method="post" action="{% url 'admin:reports_message_new_request' %}">
+    {% csrf_token %}
+    <button type="submit" class="button">Nova poruka</button>
+  </form>
+</li>
+{% endif %}

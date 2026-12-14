@@ -7,6 +7,37 @@ export const casesPage = {
   timeline: 'Šta se dogodilo',
   demands: 'Tražimo',
   sources: 'Izvori',
+  // "Predstavka" is the legal word, but most people do not know it, so the public pages say "zahtev".
+  petitions: {
+    title: 'Zahtev inspekciji',
+    sent: 'Poslat',
+    to: 'Kome:',
+    waiting: 'Čeka se odgovor. Rok:',
+    answered: 'Inspekcija je odgovorila',
+    overdue: 'Rok je istekao, a odgovor nije stigao. Rok je bio',
+    link: 'Pogledajte prepisku',
+  },
+  correspondence: {
+    title: 'Prepiska sa inspekcijom',
+    back: 'Nazad na slučaj',
+    intro:
+      'Šta smo poslali nadležnim inspekcijama i šta su odgovorile. Ako inspekcija ne pokrene nadzor, mora da nas obavesti u roku od 30 dana.',
+    privacy:
+      'Iz poruka uklanjamo podatke o ličnosti, i građana i zaposlenih u inspekciji: imena, potpise, adrese, telefone i lične brojeve. Fotografije i prilozi se ne objavljuju.',
+    empty: 'Za ovaj objekat još nismo poslali zahtev inspekciji.',
+    unavailable: 'Prepiska je dostupna samo na pravom sajtu.',
+    request: 'Zahtev',
+    kinds: {
+      petition: 'Naš zahtev inspekciji',
+      receipt: 'Potvrda prijema',
+      answer: 'Odgovor inspekcije',
+      followup: 'Naša dopuna ili urgencija',
+    },
+    to: 'Poslato na:',
+    from: 'Stiglo sa:',
+    hidden: 'Tekst ove poruke ne objavljujemo.',
+    attachments: (count: number) => `Prilozi: ${count}. Ne objavljujemo ih.`,
+  },
   newTab: '(otvara se u novom tabu)',
   back: 'Svi slučajevi',
   report: { label: 'Prijavite objekat', href: '/prijava' },
