@@ -20,7 +20,6 @@ export const site = {
   name: 'Bezbedna gradnja, bezbedni objekti!',
   headerText: 'Bezbedna gradnja, bezbedni objekti!',
   nav: [
-    { label: 'Objekti', href: '/#objekti' },
     { label: 'Zahtevi', href: '/#zahtevi' },
     { label: 'Odgovornost', href: '/#odgovornost' },
     { label: 'Slučajevi', href: '/slucajevi' },
