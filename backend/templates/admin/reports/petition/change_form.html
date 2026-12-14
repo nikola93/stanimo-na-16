@@ -16,6 +16,7 @@
     <div><dt>Kome</dt><dd>{% for email in original.sent_to %}{{ email }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>
     <div><dt>Odgovor stiže na</dt><dd>{{ original.reply_to }}</dd></div>
     <div><dt>Poslao nalog</dt><dd>{{ original.sent_by|default:"-" }}</dd></div>
+    <div><dt>Provera</dt><dd>{{ original.checked|default:"-"|linebreaksbr }}</dd></div>
     <div>
       <dt>Prijave</dt>
       <dd>{% for report in original.reports.all %}<a href="{% url 'admin:reports_report_change' report.pk %}">{{ report }}</a><br>{% empty %}Obrisane{% endfor %}</dd>
@@ -102,7 +103,7 @@
     <li>Ono što u prijavi {{ report.reference }} piše o ranijim prijavama nije u tekstu, jer može da otkrije ko ju je poslao: „{{ report.previous_reports }}“</li>
     {% endif %}
     {% endfor %}
-    <li>Imena izabranih inspekcija dodaju se na početak, a broj fotografija na kraj.</li>
+    <li>Imena izabranih inspekcija dodaju se na početak, a spisak fotografija sa datumima snimanja na kraj.</li>
   </ul>
   <div class="field">
     <label for="id_subject">Naslov imejla</label>
@@ -124,7 +125,7 @@
   <ul class="photos">
     {% for option in form.photos %}
     <li>
-      <label for="{{ option.id_for_label }}"><img src="{% url 'admin:reports_photo' option.data.value.value %}" alt="">{{ option.tag }} Fotografija {{ forloop.counter }}</label>
+      <label for="{{ option.id_for_label }}"><img src="{% url 'admin:reports_photo' option.data.value.value %}" alt="">{{ option.tag }} Fotografija {{ forloop.counter }}{% with day=option.data.value.instance.taken_on %}{% if day %}, snimljena {{ day|date:"j.n.Y." }}{% else %}, bez datuma snimanja{% endif %}{% endwith %}</label>
       <a href="{% url 'admin:reports_photo' option.data.value.value %}" download>Preuzmi</a>
     </li>
     {% endfor %}
@@ -133,6 +134,12 @@
 
   <h2>{% if photos %}5{% else %}4{% endif %}. Slanje</h2>
   {% endwith %}
+  <div class="field">
+    <label for="id_checked">Provera</label>
+    <p class="help">Pre slanja proverite da prijave i fotografije zaista prikazuju ovaj objekat, na primer na mapi, na slikama ulice ili na licu mesta. Upišite ko je proverio i kako. Ovo se ne šalje inspekciji.</p>
+    {{ form.checked.errors }}
+    <textarea name="checked" id="id_checked" rows="3">{{ form.checked.value|default:"" }}</textarea>
+  </div>
   <div class="field">
     <label for="id_reply_to">Adresa za odgovor</label>
     <p class="help">Na nju stižu odgovor inspekcije i proba. Ako je promenite, promenite je i u tekstu. Pošiljalac je uvek {{ sender }}.</p>

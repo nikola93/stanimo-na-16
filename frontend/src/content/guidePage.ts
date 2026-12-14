@@ -299,7 +299,8 @@ Prilozi: [spisak fotografija sa datumima]
           { title: 'Pokrajinska', ...province },
           {
             title: 'Beograd',
-            email: 'inspekcija@beograd.gov.rs',
+            email: 'servisnicentar@beograd.gov.rs',
+            note: 'Servisni centar Beograda prosleđuje prijavu građevinskoj inspekciji (ranija adresa: inspekcija@beograd.gov.rs).',
             page: 'https://www.beograd.rs/cir/gradska-uprava/a88197/Sekretarijat-za-inspekciju-nadzor-i-komunikaciju.html',
           },
           {

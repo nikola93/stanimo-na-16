@@ -172,9 +172,20 @@ def chosen_inspections(petition):
 def whole_letter(petition):
     """The text with the parts that depend on the chosen inspections and photos."""
     recipients = "\n".join(inspection.name for inspection in chosen_inspections(petition))
-    photo_count = petition.photos.count()
-    attachments = f"\n\nPrilozi: fotografije ({photo_count})" if photo_count else ""
-    return f"{recipients}\n\n{petition.text}{attachments}"
+    return f"{recipients}\n\n{petition.text}{describe_photos(petition)}"
+
+
+def describe_photos(petition):
+    """The list of attached photos, with the day on which each was taken, if the photo says it."""
+    photos = list(petition.photos.select_related("report").order_by("pk"))
+    if not photos:
+        return ""
+    lines = [
+        f"- {photo.download_name}"
+        + (f", snimljena {format_date(photo.taken_on)} (prema podacima iz fotografije)" if photo.taken_on else "")
+        for photo in photos
+    ]
+    return f"\n\nPrilozi: fotografije ({len(photos)})\n" + "\n".join(lines)
 
 
 def can_send():

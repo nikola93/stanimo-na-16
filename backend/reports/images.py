@@ -1,9 +1,11 @@
+from datetime import date, datetime
 from io import BytesIO
 from threading import Lock
 
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
-from PIL import Image, ImageOps
+from django.utils import timezone
+from PIL import ExifTags, Image, ImageOps
 
 MAX_PHOTO_MB = 10
 # Formats and their most megapixels. A small file can hold a huge image, which takes a lot of memory to unpack.
@@ -23,6 +25,23 @@ def validate_photo(photo):
         raise ValidationError("Fotografija mora da bude u formatu JPEG, PNG ili WebP.")
     if photo.image.width * photo.image.height > max_megapixels * 1_000_000:
         raise ValidationError(f"Fotografija može da ima najviše {max_megapixels} megapiksela.")
+
+
+def taken_on(upload):
+    """The day on which the photo was taken, as the camera wrote it, or None. Only the day is kept, without the time.
+
+    The inspection gets it with the photos, because a dated photo is a stronger proof. Call it before the metadata is
+    removed. A camera can have a wrong clock, so the date is never older than 2000 or later than today."""
+    upload.seek(0)
+    try:
+        with Image.open(upload) as image:
+            exif = image.getexif()
+            taken = exif.get_ifd(ExifTags.IFD.Exif).get(ExifTags.Base.DateTimeOriginal)
+            value = taken or exif.get(ExifTags.Base.DateTime)
+        day = datetime.strptime(str(value).strip()[:10], "%Y:%m:%d").date()
+    except (OSError, ValueError):
+        return None
+    return day if date(2000, 1, 1) <= day <= timezone.localdate() else None
 
 
 def anonymize_photo(upload):

@@ -150,6 +150,8 @@ class Report(models.Model):
 class ReportPhoto(models.Model):
     report = models.ForeignKey(Report, on_delete=models.CASCADE, related_name="photos")
     image = models.ImageField("fotografija", upload_to=photo_path)
+    # From the metadata of the photo, before they are removed. See taken_on() in images.py.
+    taken_on = models.DateField("snimljena", null=True, blank=True, editable=False)
 
     class Meta:
         verbose_name = "fotografija"
@@ -177,6 +179,11 @@ class Petition(models.Model):
     text = models.TextField("tekst")
     photos = models.ManyToManyField(ReportPhoto, verbose_name="fotografije", blank=True)
     reply_to = models.EmailField("adresa za odgovor", blank=True)
+    checked = models.TextField(
+        "provera",
+        blank=True,
+        help_text="Ko je i kako proverio da prijave i fotografije zaista prikazuju ovaj objekat. Ne šalje se inspekciji.",
+    )
     created_at = models.DateTimeField("napravljena", auto_now_add=True)
     # Made by the daily job, see assistant.py, and not yet saved by a person.
     automatic = models.BooleanField("automatski nacrt", default=False, editable=False)

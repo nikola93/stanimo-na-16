@@ -18,7 +18,7 @@
     "Bela Crkva": { "email": "kabinet@opstinabc.rs", "kind": "general", "generalPhone": "013/851-224", "page": "https://belacrkva.rs/kontakt/" },
     "Bela Palanka": { "email": "inspekcija@belapalanka.ls.gov.rs", "kind": "inspection", "page": "https://belapalanka.org.rs/uprave" },
     "Beočin": { "email": "office@beocin.ls.gov.rs", "kind": "general", "generalPhone": "021/2970-260", "page": "https://www.beocin.rs/sr/?m=a1&nav=vesti" },
-    "Beograd": { "email": "inspekcija@beograd.gov.rs", "kind": "inspection", "phone": "011/3227-241", "page": "https://www.beograd.rs/cir/gradska-uprava/a88197/Sekretarijat-za-inspekciju-nadzor-i-komunikaciju.html" },
+    "Beograd": { "email": "servisnicentar@beograd.gov.rs", "kind": "inspection", "phone": "11011", "page": "https://www.beograd.rs/cir/gradska-uprava/a88197/Sekretarijat-za-inspekciju-nadzor-i-komunikaciju.html" },
     "Blace": { "email": "ins@blace.org.rs", "kind": "inspection", "phone": "027/371-167", "page": "https://www.blace.org.rs/kontakt.html" },
     "Bogatić": { "email": "upiti@bogatic.ls.gov.rs", "kind": "general", "generalPhone": "015/77-86-126", "page": "https://bogatic.rs/elementor-1689/" },
     "Bojnik": { "email": "nacelnikou@bojnik.ls.gov.rs", "kind": "general", "generalPhone": "016/3150-204", "page": "https://bojnik.rs/?page_id=4156" },

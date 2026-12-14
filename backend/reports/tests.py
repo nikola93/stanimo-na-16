@@ -1,5 +1,5 @@
 import json
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from email.message import EmailMessage
 from io import BytesIO
@@ -132,6 +132,31 @@ class ReportApiTests(TestCase):
         self.assertNotIn(b"Secret", content)
         with Image.open(BytesIO(content)) as image:
             self.assertFalse(image.getexif())
+
+    def test_keeps_only_the_day_on_which_the_photo_was_taken(self):
+        exif = Image.Exif()
+        exif.get_ifd(ExifTags.IFD.Exif)[ExifTags.Base.DateTimeOriginal] = "2026:11:12 14:35:01"
+        cases = {"date": (exif, date(2026, 11, 12)), "no date": (None, None)}
+        for name, (photo_exif, day) in cases.items():
+            with self.subTest(name):
+                ReportPhoto.objects.all().delete()
+                photo = make_photo(exif=photo_exif) if photo_exif is not None else make_photo()
+                response = self.client.post(self.url, self.data | {"photos": [photo]})
+
+                self.assertEqual(response.status_code, 201, response.content)
+                saved = ReportPhoto.objects.get()
+                self.assertEqual(saved.taken_on, day)
+                with saved.image.open("rb") as file, Image.open(file) as image:
+                    self.assertFalse(image.getexif())
+
+    def test_ignores_impossible_photo_dates(self):
+        for value in ("1980:01:01 00:00:00", "2999:01:01 00:00:00", "0000:00:00 00:00:00", "garbage"):
+            with self.subTest(value):
+                ReportPhoto.objects.all().delete()
+                exif = Image.Exif()
+                exif.get_ifd(ExifTags.IFD.Exif)[ExifTags.Base.DateTimeOriginal] = value
+                self.client.post(self.url, self.data | {"photos": [make_photo(exif=exif)]})
+                self.assertIsNone(ReportPhoto.objects.get().taken_on)
 
     def test_large_rotated_photo_is_scaled_down_and_turned_upright(self):
         exif = Image.Exif()
@@ -278,6 +303,7 @@ class ReportApiTests(TestCase):
             "subject": petition.subject,
             "text": "Molimo za hitan nadzor.",
             "photos": [photo.pk for photo in petition.photos.all()],
+            "checked": "Ana je uporedila fotografije sa slikama ulice.",
             "reply_to": "ana@example.com",
         } | changes
 
@@ -474,7 +500,7 @@ class ReportApiTests(TestCase):
         self.assertEqual(
             email.body,
             "Građevinska inspekcija, Novi Sad\nRepublička građevinska inspekcija\n\n"
-            "Molimo za hitan nadzor.\n\nPrilozi: fotografije (1)",
+            f"Molimo za hitan nadzor.\n\nPrilozi: fotografije (1)\n- {photo.download_name}",
         )
         self.assertEqual([attachment.filename for attachment in email.attachments], [photo.download_name])
         self.assertIn("Resend-Idempotency-Key", email.extra_headers)
@@ -504,9 +530,29 @@ class ReportApiTests(TestCase):
         self.assertEqual(petition.reports.get().status, Report.Status.NEW)
 
     @override_settings(RESEND_API_KEY="test")
+    def test_letter_lists_photos_with_the_day_they_were_taken(self):
+        petition = self.make_petition(photos=[make_photo(), make_photo()])
+        first, second = petition.photos.order_by("pk")
+        ReportPhoto.objects.filter(pk=first.pk).update(taken_on=date(2026, 11, 12))
+
+        self.client.post(self.petition_url, self.petition_form(petition, _send=""))
+
+        [email] = mail.outbox
+        self.assertTrue(
+            email.body.endswith(
+                "Prilozi: fotografije (2)\n"
+                f"- {first.download_name}, snimljena 12.11.2026. (prema podacima iz fotografije)\n"
+                f"- {second.download_name}"
+            ),
+            email.body,
+        )
+        petition.refresh_from_db()
+        self.assertEqual(petition.checked, "Ana je uporedila fotografije sa slikama ulice.")
+
+    @override_settings(RESEND_API_KEY="test")
     def test_unfinished_petition_is_not_sent(self):
         petition = self.make_petition()
-        for changes in ({"text": "Za [mesto]"}, {"reply_to": ""}, {"inspections": []}):
+        for changes in ({"text": "Za [mesto]"}, {"reply_to": ""}, {"inspections": []}, {"checked": " "}):
             with self.subTest(changes):
                 page = self.client.post(self.petition_url, self.petition_form(petition, _send="", **changes))
                 self.assertContains(page, "errorlist")

@@ -480,7 +480,7 @@ class PetitionForm(forms.ModelForm):
 
     class Meta:
         model = Petition
-        fields = ["reports", "case", "inspections", "subject", "text", "photos", "reply_to"]
+        fields = ["reports", "case", "inspections", "subject", "text", "photos", "checked", "reply_to"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -541,6 +541,8 @@ class PetitionForm(forms.ModelForm):
         chosen = [inspection for inspection in self.inspections if inspection.key in data.get("inspections", [])]
         if not chosen:
             self.add_error("inspections", "Izaberite bar jednu inspekciju.")
+        if not data.get("checked", "").strip():
+            self.add_error("checked", "Upišite ko je i kako proverio da prijave i fotografije prikazuju ovaj objekat.")
         for inspection in chosen:
             if not inspection.email:
                 self.add_error("inspections", f"{inspection}: imejl adresa nije poznata, pa slanje odavde nije moguće.")

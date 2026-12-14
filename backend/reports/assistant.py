@@ -54,6 +54,7 @@ def describe_report(report):
         "description": report.description,
         "noticed_on": report.noticed_on,
         "photo_count": report.photos.count(),
+        "photos_taken_on": [photo.taken_on for photo in report.photos.order_by("pk")],
         "case": report.case_id,
         "similar": {other.reference: reasons for other, reasons in similar_reports([report]).items()},
         "petition": report.petition_id,

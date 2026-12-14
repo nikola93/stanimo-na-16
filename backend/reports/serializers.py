@@ -2,7 +2,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 
-from .images import MAX_PHOTO_MB, anonymize_photo, validate_photo
+from .images import MAX_PHOTO_MB, anonymize_photo, taken_on, validate_photo
 from .models import Issue, Report, ReportPhoto, municipality_choices
 
 MAX_PHOTOS = 5
@@ -70,11 +70,11 @@ class ReportSerializer(serializers.ModelSerializer):
         return data
 
     def create(self, validated_data):
-        images = [anonymize_photo(photo) for photo in validated_data.pop("photos", [])]
+        images = [(taken_on(photo), anonymize_photo(photo)) for photo in validated_data.pop("photos", [])]
         with transaction.atomic():
             report = super().create(validated_data)
-            for image in images:
-                ReportPhoto.objects.create(report=report, image=image)
+            for day, image in images:
+                ReportPhoto.objects.create(report=report, image=image, taken_on=day)
         return report
 
     def to_representation(self, report):
