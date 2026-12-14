@@ -83,7 +83,7 @@ export const capacity = {
     'Ako država nema dovoljno kapaciteta da inspekcije obave svoj posao, zahtevamo da se ti kapaciteti **po hitnom postupku** višestruko povećaju.',
     'Zahtevamo da se odmah raspišu javni konkursi za inspektore, sa jasnim uslovima i rokovima. Izbor kandidata, stručni ispiti i obuka moraju da se organizuju bez odlaganja, a da se pritom ne snize kriterijumi struke.',
     'Inspekcije moraju da stignu u svaki deo zemlje, da provere da li upravljači redovno proveravaju svoje objekte i da zatvore one koji su nebezbedni pre nego što neko strada.',
-    'U Srbiji ima više od 3.000 inženjera sa aktivnom licencom za konstrukcije. Beograd ih ima 1.222,[^1] a građevinskih inspektora 33.[^2] **Stručnjaka ima, samo niko nije obavezan da ih pozove.**',
+    'U Srbiji ima više od 3.000 inženjera sa aktivnom licencom za konstrukcije. Beograd ih ima 1.222,[^1] a građevinskih inspektora 33.[^2] **Stručnjaka ima. Upravljači su dužni da održavaju objekte, ali niko ne proverava da li ih zaista pozivaju.**',
     'Manjak inspektora nije opravdanje za objekat koji niko nije pregledao.',
   ],
   // Referenced from the paragraphs as [^1], [^2], …
