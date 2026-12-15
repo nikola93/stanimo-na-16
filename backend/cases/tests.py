@@ -6,13 +6,14 @@ from pathlib import Path
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from PIL import ExifTags, Image
 
 from reports.models import Message, Petition, Report
 
+from .correspondence import public_text
 from .models import Case
 
 
@@ -259,3 +260,28 @@ class CaseTests(TestCase):
         self.login()
         for name, args in (("add", []), ("changelist", []), ("change", [self.case.pk])):
             self.assertEqual(self.client.get(reverse(f"admin:cases_case_{name}", args=args)).status_code, 200)
+
+
+class PublicTextTests(SimpleTestCase):
+    def test_removes_names_that_only_the_words_around_them_give_away(self):
+        self.assertEqual(
+            public_text(
+                "Inženjer Edin Drljo rekao je da je pukao asfalt, a inženjer Danijel Dašić da je reč o sleganju. "
+                "Po Drlji, treba proveriti konstrukciju. Poštovani gospodine Kovač, dipl.inž.građ. Agneš Tot "
+                "dolazi sutra. Kovaču smo pisali i ranije.\n"
+                "Direktor Infrastrukture železnice Srbije nije odgovorio. Nova ekonomija je pitala Institut IMS. "
+                "Pokret Kreni-promeni traži nadzor u ulici Kneza Miloša i u OŠ „Edin Drljo“."
+            ),
+            "Inženjer [ime uklonjeno] rekao je da je pukao asfalt, a inženjer [ime uklonjeno] da je reč o sleganju. "
+            "Po [ime uklonjeno], treba proveriti konstrukciju. Poštovani gospodine [ime uklonjeno], dipl.inž.građ. "
+            "[ime uklonjeno] dolazi sutra. [ime uklonjeno] smo pisali i ranije.\n"
+            "Direktor Infrastrukture železnice Srbije nije odgovorio. Nova ekonomija je pitala Institut IMS. "
+            "Pokret Kreni-promeni traži nadzor u ulici Kneza Miloša i u OŠ „Edin Drljo“.",
+        )
+
+    def test_keeps_web_addresses_as_they_are(self):
+        link = "https://x.com/djajiczoran/status/2131540794548830390"
+        self.assertEqual(
+            public_text(f"Izvor: {link}\nJMBG 0101990800001, telefon 064 123 4567, www.primer.rs/0641234567."),
+            f"Izvor: {link}\nJMBG [broj uklonjen], telefon [telefon uklonjen], www.primer.rs/0641234567.",
+        )

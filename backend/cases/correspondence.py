@@ -2,7 +2,8 @@
 
 Everything is published by itself, so personal data is removed by itself too: email addresses, phone numbers,
 long numbers such as a personal identification number, personal names, signatures and the earlier emails that a
-reply quotes. Names in quotation marks stay, because buildings and schools are often named after people.
+reply quotes. Names in quotation marks stay, because buildings and schools are often named after people. Web
+addresses stay too, so that the links to sources work.
 Photos and attachments are never shown. A person can still hide a text in the admin, see publish_view() in
 reports/admin.py.
 """
@@ -14,7 +15,7 @@ from django.utils import timezone
 
 from reports.petition import chosen_inspections, whole_letter
 
-from .names import NAME_FORMS, PLACE_WORDS
+from .names import HONORIFICS, NAME_FORMS, PLACE_WORDS, TITLES
 
 # The inspection must tell the sender of a petition within 30 days if it does not start a supervision
 # (Zakon o inspekcijskom nadzoru, član 18).
@@ -44,9 +45,24 @@ CAPITALIZED = re.compile(rf"\b{WORD}(-{WORD})?([ \t]+{WORD}(-{WORD})?)*\b")
 # Most Serbian surnames end in -ić, in any case: Petrović, Petrovića, Petroviću...
 SURNAME = re.compile(r"[A-ZČĆŠĐŽА-ЯЂЈЉЊЋЏ][a-zčćšđža-яђјљњћџ]+(ić|ић)(a|u|em|i|e|а|у|ем|и|е)?")
 # Text in quotation marks, which is kept as it is.
-QUOTED = re.compile(r"(„[^“”\n]*[“”]|\"[^\"\n]*\"|“[^”\n]*”|»[^«\n]*«)")
+QUOTED = r"„[^“”\n]*[“”]|\"[^\"\n]*\"|“[^”\n]*”|»[^«\n]*«"
+# Web addresses. A long number in a link is not a personal one, and the link is dead without it.
+URL = r"(?:https?://|www\.)\S+"
+LINKS = re.compile(URL)
+KEPT = re.compile(f"{URL}|{QUOTED}")
+# The endings of a surname in other cases: Kovač, Kovača, Kovaču; Drljo, Drlje, Drlji.
+CASE_ENDINGS = "(a|e|i|o|u|om|em|а|е|и|о|у|ом|ем)?"
 
 NAME = "[ime uklonjeno]"
+
+
+def outside(pattern, change, text):
+    """Changes the text around the matches of the pattern, which stay as they are."""
+    result, end = [], 0
+    for match in pattern.finditer(text):
+        result += [change(text[end : match.start()]), match.group(0)]
+        end = match.end()
+    return "".join([*result, change(text[end:])])
 
 
 def is_first_name(word):
@@ -60,7 +76,18 @@ def is_place(match, tokens):
     return any(word in PLACE_WORDS for word in words)
 
 
-def remove_names(text):
+def names_after(word, count):
+    """How many of the next words are a name because of this one: gospodin Kovač, dipl. inž. Edin Drljo."""
+    # Only the last part of "dipl.inž.građ." says what follows.
+    word = (word.lower().rstrip(".").rpartition(".")[2]) if word else ""
+    if word in HONORIFICS:
+        return min(count, 2)
+    return 2 if word in TITLES and count >= 2 else 0
+
+
+def remove_names(text, surnames):
+    """Also collects the surnames that only the words around them gave away, for later_mentions()."""
+
     def words(match):
         tokens = match.group(0).split()
         # A first name alone can be an ordinary word, such as Nada or Vera, so it needs a surname after it.
@@ -68,18 +95,47 @@ def remove_names(text):
         for index in range(len(tokens) - 1):
             if is_first_name(tokens[index]):
                 names[index] = names[index + 1] = True
+        # The word before each place also says what is there: "inženjer" before the run, or "Inženjer" in it.
+        before = re.search(r"([\w.]+)[ \t]+$", match.string[: match.start()])
+        for index, word in enumerate([before and before.group(1), *tokens]):
+            for following in range(index, index + names_after(word, len(tokens) - index)):
+                names[following] = True
         if not any(names) or is_place(match, tokens):
             return match.group(0)
         result, previous = [], False
-        for token, name in zip(tokens, names):
+        for index, (token, name) in enumerate(zip(tokens, names)):
             if not name:
                 result.append(token)
             elif not previous:
                 result.append(NAME)
+            last = name and not any(names[index + 1 : index + 2])
+            known = SURNAME.fullmatch(token) or is_first_name(token) or token.lower() in PLACE_WORDS
+            if last and not known and len(token) > 3:
+                surnames.add(token)
             previous = name
         return " ".join(result)
 
     return CAPITALIZED.sub(words, text)
+
+
+def later_mentions(surnames):
+    """The surnames alone, in any case: after "inženjer Edin Drljo", also "Drljo" and "Drlje"."""
+    stems = [re.escape(name[:-1] if name[-1] in "aeiouаеиоу" else name) for name in sorted(surnames)]
+    return re.compile(rf"\b({'|'.join(stems)}){CASE_ENDINGS}\b")
+
+
+def remove_private(text):
+    """Without the personal data. Web addresses stay as they are, and names in quotation marks too."""
+
+    def numbers(part):
+        return PHONE.sub("[telefon uklonjen]", LONG_NUMBER.sub("[broj uklonjen]", part))
+
+    surnames = set()
+    text = outside(LINKS, numbers, EMAIL.sub("[adresa uklonjena]", text))
+    text = outside(KEPT, lambda part: remove_names(part, surnames), text)
+    if surnames:
+        text = outside(KEPT, lambda part: later_mentions(surnames).sub(NAME, part), text)
+    return text
 
 
 def public_text(text):
@@ -93,13 +149,7 @@ def public_text(text):
         if CLOSING.match(line):
             lines.append("[potpis uklonjen]")
             break
-    text = "\n".join(lines).strip()
-    text = EMAIL.sub("[adresa uklonjena]", text)
-    text = LONG_NUMBER.sub("[broj uklonjen]", text)
-    text = PHONE.sub("[telefon uklonjen]", text)
-    # Names in quotation marks stay: the parts at odd indexes are the quoted ones.
-    parts = QUOTED.split(text)
-    return "".join(part if index % 2 else remove_names(part) for index, part in enumerate(parts))
+    return remove_private("\n".join(lines).strip())
 
 
 def domain(address):

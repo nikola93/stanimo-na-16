@@ -16,6 +16,12 @@ Stefan Stevan Stojan Strahinja Svetlana Svetozar Tamara Tanja Tatjana Teodora Ti
 Vanja Vasilije Veljko Vera Verica Vesna Veselin Vladan Vladana Vladimir Vladislav Vlado Vojislav Vojin Vuk Vukašin
 Zdravko Zlata Zlatko Zoran Zorana Zorica Zvonko Željko Željka Žarko Živko Živana Života Zora Jelisaveta Božidar Božana
 Bogdan Bogdana Velimir Vidoje Mihajlo Mihailo Milutinka Ana-Marija Petra Helena Neda Dunja Lana Iva Lena Una Ksenija
+Aca Aco Adnan Aida Alen Almir Amela Amir Antonije Armin Arsenije Atila Bane Boško Časlav Čedomir Dalibor Daliborka
+Damir Daniel Dario David Davor Denis Dino Dobrica Dobrivoje Edin Edina Elvir Emina Emir Enes Erika Ervin Eržebet Ferenc
+Gojko Goranka Gradimir Haris Ilona Ištvan Janoš Jovica Jugoslav Kenan Krsto Laslo Lejla Marijana Marta Martin Mihael
+Miodrag Mirsad Mirza Mitar Muamer Nikica Novica Oliver Rajko Rasim Rastko Ratomir Relja Robert Samir Sava Sead Selma
+Senad Sreten Srboljub Stanko Stanoje Staniša Suzana Šaban Šandor Tadija Tarik Tibor Trifun Velibor Viktor Viktorija
+Violeta Vitomir Vlastimir Vojkan Vukan Zdenko Zoltan Zvezdan Živan Živojin Živorad
 """
 
 
@@ -55,3 +61,33 @@ PLACE_WORDS = {
     *"улица ул булевар трг насеље војводе кнеза кнегиње краља краљице цара генерала патријарха".split(),
     *"деспота светог свете ош школа школе гимназија гимназије мост дом дома болница болнице".split(),
 }
+
+
+def _both(words):
+    return {*words, *(_cyrillic(word) for word in words)}
+
+
+# Words of address and short titles. The capitalized word after them is a name, also when it is alone: gospodine Kovač.
+HONORIFICS = _both(
+    {
+        *"g gdin gđa gđica dr mr prof doc dipl inž ing arh građ".split(),
+        *(stem + ending for stem in ("gospodin", "gospođ", "gospođic") for ending in ("", "a", "e", "i", "o", "u", "om")),
+    }
+)
+
+# What a person is or does. Two capitalized words after such a word are a name: inženjer Edin Drljo.
+# One word is not enough, because it is often an institution: direktor Infrastrukture.
+TITLES = _both(
+    {
+        stem + ending
+        for stem in (
+            "inženjer inženjerk arhitekt profesor profesork doktor doktork docent inspektor inspektork direktor "
+            "direktork direktoric načelnik načelnic sekretar sekretark poslanik poslanic ministar ministr ministark "
+            "advokat advokatic sudij tužilac tužioc tužiteljk šef šefic rukovodilac rukovodioc predsednik predsednic "
+            "gradonačelnik gradonačelnic zamenik zamenic pomoćnik pomoćnic odbornik odbornic savetnik savetnic "
+            "referent veštak geometar geometr koleg koleginic novinar novinark portparol projektant izvođač "
+            "upravnik upravnic vlasnik vlasnic"
+        ).split()
+        for ending in ("", "a", "e", "i", "o", "u", "om")
+    }
+)
