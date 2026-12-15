@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { AccordionContent, AccordionHeader, AccordionItem, AccordionRoot, AccordionTrigger } from 'reka-ui'
+import { computed, ref, watch } from 'vue'
 import { fetchCorrespondence, type Correspondence } from '../api/cases'
 import { casesPage } from '../content/casesPage'
 import { formatDate } from '../lib/dates'
@@ -28,6 +29,13 @@ watch(
   },
   { immediate: true },
 )
+
+/** The latest request first and open, as on the page of the case. The numbers still count from the oldest. */
+const requests = computed(() =>
+  (data.value?.petitions ?? []).map((petition, index) => ({ petition, number: index + 1 })).reverse(),
+)
+const opened = ref<string[]>([])
+watch(requests, (all) => (opened.value = all.length ? [String(all[0]!.petition.id)] : []))
 
 function dateTime(at: string) {
   const time = new Intl.DateTimeFormat('sr-Latn-RS', { hour: '2-digit', minute: '2-digit' }).format(new Date(at))
@@ -65,11 +73,66 @@ function dateTime(at: string) {
     <div class="mx-auto max-w-3xl space-y-16 px-5 pt-12 pb-24 sm:px-8 sm:pt-16">
       <p v-if="!data.petitions.length" class="text-lg">{{ copy.empty }}</p>
 
-      <section v-for="(petition, index) in data.petitions" :key="petition.id">
-        <h2 v-if="data.petitions.length > 1" class="text-2xl sm:text-3xl">{{ copy.request }} {{ index + 1 }}</h2>
-        <ol class="mt-6 space-y-6">
+      <AccordionRoot v-if="requests.length > 1" v-model="opened" type="multiple" class="space-y-6">
+        <AccordionItem
+          v-for="{ petition, number } in requests"
+          :key="petition.id"
+          :value="String(petition.id)"
+          class="border-ink border-t-4"
+        >
+          <AccordionHeader as="h2">
+            <AccordionTrigger
+              class="group flex w-full items-start justify-between gap-4 py-5 text-left hover:underline hover:decoration-2 hover:underline-offset-4"
+            >
+              <span>
+                <span class="block text-2xl sm:text-3xl">{{ copy.request }} {{ number }}</span>
+                <span class="text-ink-soft mt-2 block text-base font-normal">
+                  {{ copy.sentOn }} {{ formatDate(petition.sent_on).toLowerCase() }} ·
+                  <span :class="{ 'text-minium font-bold': petition.status === 'overdue' }">{{
+                    copy.states[petition.status]
+                  }}</span>
+                </span>
+              </span>
+              <svg
+                viewBox="0 0 16 16"
+                class="mt-2 size-6 shrink-0 transition-transform group-data-[state=open]:rotate-180"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <path d="M4 6l4 4 4-4" />
+              </svg>
+            </AccordionTrigger>
+          </AccordionHeader>
+          <AccordionContent>
+            <ol class="space-y-6 pb-6">
+              <li
+                v-for="message in petition.messages"
+                :key="message.at + message.kind"
+                class="border-ink border-t-2 pt-5"
+                :class="{ 'bg-concrete-deep -mx-5 px-5 pb-5 sm:-mx-6 sm:px-6': message.kind === 'answer' || message.kind === 'receipt' }"
+              >
+                <p class="text-sm font-bold tracking-wide uppercase">{{ copy.kinds[message.kind] }}</p>
+                <p class="text-ink-soft mt-1">
+                  <time :datetime="message.at">{{ dateTime(message.at) }}</time> ·
+                  {{ message.kind === 'answer' || message.kind === 'receipt' ? copy.from : copy.to }} {{ message.address }}
+                </p>
+                <template v-if="message.text">
+                  <p v-if="message.subject" class="mt-4 text-lg font-bold">{{ message.subject }}</p>
+                  <p class="mt-3 text-lg leading-relaxed whitespace-pre-line">{{ message.text }}</p>
+                </template>
+                <p v-else class="mt-4 italic">{{ copy.hidden }}</p>
+                <p v-if="message.attachments" class="text-ink-soft mt-3 text-sm">{{ copy.attachments(message.attachments) }}</p>
+              </li>
+            </ol>
+          </AccordionContent>
+        </AccordionItem>
+      </AccordionRoot>
+
+      <ol v-else-if="requests.length" class="space-y-6">
           <li
-            v-for="message in petition.messages"
+            v-for="message in requests[0]!.petition.messages"
             :key="message.at + message.kind"
             class="border-ink border-t-2 pt-5"
             :class="{ 'bg-concrete-deep -mx-5 px-5 pb-5 sm:-mx-6 sm:px-6': message.kind === 'answer' || message.kind === 'receipt' }"
@@ -86,8 +149,7 @@ function dateTime(at: string) {
             <p v-else class="mt-4 italic">{{ copy.hidden }}</p>
             <p v-if="message.attachments" class="text-ink-soft mt-3 text-sm">{{ copy.attachments(message.attachments) }}</p>
           </li>
-        </ol>
-      </section>
+      </ol>
     </div>
   </article>
 </template>

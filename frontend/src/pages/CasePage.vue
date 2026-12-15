@@ -56,7 +56,13 @@ watch(
           {{ article.place }}<br />
           {{ copy.updated }} <time :datetime="article.updated_on">{{ formatDate(article.updated_on) }}</time>
         </p>
-        <PetitionStatus v-if="latest" :petition="latest" :slug="article.slug" class="mt-8" />
+        <PetitionStatus
+          v-if="latest"
+          :petition="latest"
+          :all="article.petitions"
+          :slug="article.slug"
+          class="mt-8"
+        />
       </div>
     </header>
 

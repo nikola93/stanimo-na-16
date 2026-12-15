@@ -16,6 +16,13 @@ export const casesPage = {
     answered: 'Inspekcija je odgovorila',
     overdue: 'Rok je istekao, a odgovor nije stigao. Rok je bio',
     link: 'Pogledajte prepisku',
+    // Shown only when a case has more than one request, so that an old one without an answer is not hidden.
+    all: (count: number) => `Svi zahtevi za ovaj objekat (${count}):`,
+    counts: {
+      overdue: 'rok istekao bez odgovora',
+      waiting: 'čeka se odgovor',
+      answered: 'odgovoreno',
+    },
   },
   correspondence: {
     title: 'Prepiska sa inspekcijom',
@@ -27,6 +34,13 @@ export const casesPage = {
     empty: 'Za ovaj objekat još nismo poslali zahtev inspekciji.',
     unavailable: 'Prepiska je dostupna samo na pravom sajtu.',
     request: 'Zahtev',
+    // Older requests are closed, so that the latest one is read first.
+    sentOn: 'poslat',
+    states: {
+      waiting: 'čeka se odgovor',
+      answered: 'odgovoreno',
+      overdue: 'rok istekao bez odgovora',
+    },
     kinds: {
       petition: 'Naš zahtev inspekciji',
       receipt: 'Potvrda prijema',
