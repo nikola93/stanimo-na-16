@@ -2,6 +2,8 @@
 
 import re
 
+from cases.models import Case
+
 from .inspections import inspection_place
 from .models import Report
 
@@ -65,3 +67,18 @@ def similar_reports(reports):
         if reasons:
             found[other] = list(dict.fromkeys(reasons))
     return found
+
+
+def similar_cases(report):
+    """Cases in the same municipality whose title or place names the same building, also without any report yet.
+
+    Such a case is often written by hand before the first report: "Stanica Prokop" for "Železnička stanica Beograd
+    centar (Prokop)". The name of the place, such as Beograd, does not say which building it is.
+    """
+    places = words(report.municipality)
+    name = words(report.building_name, places)
+    return [
+        case
+        for case in Case.objects.filter(municipality=report.municipality).order_by("pk")
+        if any(same_words(name, words(text, places)) for text in (case.title, case.place))
+    ]

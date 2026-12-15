@@ -1323,6 +1323,27 @@ class PetitionCaseTests(TestCase):
         added.refresh_from_db()
         self.assertEqual(added.case, chosen)
 
+    def test_new_petition_finds_a_case_that_has_no_reports_yet(self):
+        prokop = Case.objects.create(
+            title="Stanica Prokop",
+            slug="prokop",
+            place="Železnička stanica Beograd Centar",
+            municipality="Beograd: Savski venac",
+        )
+        Case.objects.create(title="Stanica Prokop", slug="prokop-bor", municipality="Bor")
+        Case.objects.create(title="Porodilište", slug="gak", place="Klinika, Beograd", municipality="Beograd: Savski venac")
+        name = "Železnička stanica Beograd centar (Prokop) i zgrade na ploči iznad perona"
+        report = self.make_report(building_name=name, municipality="Beograd: Savski venac")
+        self.petition_for(report)
+        self.assertEqual(report.case, prokop)
+
+        # Another building in the same municipality, or one that only shares the name of the city, gets a new case.
+        other = self.make_report(
+            building_name="Autobuska stanica Beograd", municipality="Beograd: Savski venac", address="Druga 2"
+        )
+        self.petition_for(other)
+        self.assertNotIn(other.case, Case.objects.filter(slug__in=["prokop", "prokop-bor", "gak"]))
+
     def test_case_is_chosen_in_the_draft(self):
         report, second = self.make_report(), self.make_report()
         petition = self.petition_for(report)

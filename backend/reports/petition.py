@@ -17,7 +17,7 @@ from cases.models import Case
 
 from .inspections import inspections_for
 from .models import Issue, Message, Petition, Report, ReportPhoto, last
-from .similar import similar_reports, simplify
+from .similar import similar_cases, similar_reports, simplify
 
 LETTER = """\
 Predmet: Predstavka i zahtev za hitan vanredni inspekcijski nadzor objekta {building}
@@ -131,6 +131,9 @@ def give_case(reports, case=None):
             for other, reasons in similar_reports(reports).items()
             if other.case and {"sličan naziv", "slična adresa"} <= set(reasons)
         }
+        # Or a case about it that has no reports yet. When more than one fits, a person chooses in the draft.
+        if not same_building:
+            same_building = set(similar_cases(reports[0]))
         case = same_building.pop() if len(same_building) == 1 else make_case(reports[0])
     for report in without:
         report.case = case
