@@ -19,8 +19,8 @@
 {% if has_permission %}
 <nav id="user-tools" aria-label="Glavna navigacija">
   {% if perms.reports.view_report %}<a href="{% url 'admin:reports_report_changelist' %}">Prijave{% unopened_reports as count %}{% include "admin/unopened.html" %}</a>{% endif %}
-  {% if perms.cases.view_case %}<a href="{% url 'admin:cases_case_changelist' %}">Slučajevi</a>{% endif %}
   {% if perms.reports.view_petition %}<a href="{% url 'admin:reports_petition_changelist' %}">Predstavke</a>{% endif %}
+  {% if perms.cases.view_case %}<a href="{% url 'admin:cases_case_changelist' %}">Slučajevi</a>{% endif %}
   {% if perms.reports.view_message %}<a href="{% url 'admin:reports_message_changelist' %}">Poruke{% unopened_messages as count %}{% include "admin/unopened.html" %}</a>{% endif %}
   <a href="{{ site_url }}">Sajt</a>
   <a href="{% url 'admin:password_change' %}">Lozinka</a>

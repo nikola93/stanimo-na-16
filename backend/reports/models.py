@@ -250,6 +250,11 @@ class Message(models.Model):
         related_name="replies",
         help_text="Naša poruka bez predstavke, na primer zahtev za informacije, na koju se ova poruka odnosi.",
     )
+    # The petition itself, as the first message of its conversation: the list of messages shows a sent petition
+    # also before anyone answers. It is not one of petition.messages, which are the emails about the petition.
+    letter_of = models.OneToOneField(
+        Petition, null=True, on_delete=models.CASCADE, related_name="letter", editable=False
+    )
     # The other side: who sent it, or who it is sent to.
     address = models.EmailField("adresa", editable=False)
     name = models.CharField("ime", max_length=200, blank=True, editable=False)
@@ -319,7 +324,13 @@ class Message(models.Model):
     @property
     def is_request(self):
         """A message of ours that starts a conversation without a petition, such as a request for information."""
-        return not self.incoming and not self.petition_id and not self.answers_id and not self.request_id
+        with_others = self.petition_id or self.letter_of_id or self.answers_id or self.request_id
+        return not self.incoming and not with_others
+
+    @property
+    def about(self):
+        """The petition of the conversation: this is an email about it, or the petition itself, see letter_of."""
+        return self.petition or self.letter_of
 
     @property
     def request_state(self):

@@ -113,7 +113,9 @@ class OverviewView(AssistantView):
     def get(self, request):
         reports = Report.objects.filter(status__in=OPEN).order_by("created_at").prefetch_related("photos")
         petitions = Petition.objects.prefetch_related("reports")
-        messages = Message.objects.select_related("petition").prefetch_related("attachments", "drafts")
+        # Without the petitions as first messages, see Message.letter_of: they are listed as petitions.
+        messages = Message.objects.filter(letter_of=None).select_related("petition")
+        messages = messages.prefetch_related("attachments", "drafts")
         return Response(
             {
                 "open_report_count": reports.count(),

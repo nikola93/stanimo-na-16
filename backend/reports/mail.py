@@ -166,7 +166,7 @@ def bare_subject(subject):
 
 def find_request(email, subject):
     """Our sent message without a petition that an email answers: by the headers of the email, or by its subject."""
-    sent = Message.objects.filter(incoming=False, sent_at__isnull=False, petition=None)
+    sent = Message.objects.filter(incoming=False, sent_at__isnull=False, petition=None, letter_of=None)
     ids = f"{header(email, 'In-Reply-To')} {header(email, 'References')}".split()
     if ids and (earlier := sent.filter(message_id__in=ids).order_by("-sent_at").first()):
         if earlier.request:
@@ -305,6 +305,7 @@ MESSAGE_TIME = Coalesce("sent_at", "created_at")
 # the replies to it.
 CONVERSATION = Case(
     When(petition__isnull=False, then=F("petition_id") * -1),
+    When(letter_of__isnull=False, then=F("letter_of_id") * -1),
     When(request__isnull=False, then=F("request_id")),
     default=Coalesce("answers_id", "pk"),
     output_field=BigIntegerField(),

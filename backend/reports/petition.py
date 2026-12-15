@@ -16,7 +16,7 @@ from django.utils.text import slugify
 from cases.models import Case
 
 from .inspections import inspections_for
-from .models import Issue, Petition, Report, ReportPhoto, last
+from .models import Issue, Message, Petition, Report, ReportPhoto, last
 from .similar import similar_reports, simplify
 
 LETTER = """\
@@ -202,6 +202,18 @@ def send_petition(petition, user):
     key = f"petition-{petition.pk}-{petition.created_at:%Y%m%d%H%M%S}"
     make_email(petition, petition.sent_to, headers={"Resend-Idempotency-Key": key}).send()
     petition.save()
+    # The first message of its conversation, see Message.letter_of.
+    Message.objects.update_or_create(
+        letter_of=petition,
+        defaults={
+            "incoming": False,
+            "address": petition.sent_to[0],
+            "subject": petition.subject,
+            "text": petition.text,
+            "sent_at": petition.sent_at,
+            "sent_by": user,
+        },
+    )
     petition.reports.update(status=Report.Status.FORWARDED)
 
 

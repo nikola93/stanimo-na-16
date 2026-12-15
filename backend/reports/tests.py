@@ -519,6 +519,45 @@ class ReportApiTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
 
     @override_settings(RESEND_API_KEY="test")
+    def test_a_sent_petition_is_in_the_list_of_messages_before_any_answer(self):
+        petition = self.make_petition()
+        changelist = reverse("admin:reports_message_changelist")
+        self.assertEqual(self.client.get(changelist).context["cl"].result_count, 0)
+
+        self.client.post(self.petition_url, self.petition_form(petition, _send=""))
+
+        petition.refresh_from_db()
+        letter = petition.letter
+        self.assertEqual((letter.sent_at, letter.text, letter.is_request), (petition.sent_at, petition.text, False))
+        # It is not one of the emails about the petition, so the page of the case does not show the letter twice.
+        self.assertFalse(petition.messages.exists())
+        deadline = timezone.localdate(petition.sent_at) + timedelta(days=30)
+        page = self.client.get(changelist)
+        self.assertEqual([row.pk for row in page.context["cl"].result_list], [letter.pk])
+        self.assertContains(page, f"Čeka odgovor do {deadline.day}.{deadline.month}.{deadline.year}.")
+        self.assertContains(self.client.get(changelist, {"municipality": "novi sad"}), "Čeka odgovor do")
+        self.assertNotContains(self.client.get(changelist, {"state": "unlinked"}), "Čeka odgovor do")
+        self.assertRedirects(
+            self.client.get(reverse("admin:reports_message_change", args=[letter.pk])), self.petition_url
+        )
+
+        # The conversation cannot be deleted down to nothing: the petition was sent.
+        data = {"action": "delete_selected", "_selected_action": [letter.pk], "post": "yes"}
+        self.client.post(changelist, data)
+        self.assertTrue(Message.objects.filter(pk=letter.pk).exists())
+
+        Petition.objects.filter(pk=petition.pk).update(sent_at=timezone.now() - timedelta(days=31))
+        self.assertContains(self.client.get(changelist), ", bez odgovora")
+
+        Message.objects.create(
+            petition=petition, incoming=True, address=petition.sent_to[0], subject="Re", text="Izlazimo na teren."
+        )
+        page = self.client.get(changelist)
+        [row] = page.context["cl"].result_list
+        self.assertEqual((row.incoming, row.message_count), (True, 2))
+        self.assertContains(page, "Odgovoreno")
+
+    @override_settings(RESEND_API_KEY="test")
     def test_trial_goes_only_to_the_address_for_replies(self):
         petition = self.make_petition()
 

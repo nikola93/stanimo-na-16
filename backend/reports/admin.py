@@ -16,10 +16,12 @@ from django.http import FileResponse, HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import path, reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.utils.text import Truncator
 
+from cases.correspondence import summary
 from cases.models import Case
 
 from .inspections import inspection_place, inspection_places, inspections_for, place_of_address
@@ -111,6 +113,7 @@ class MessageMunicipalityFilter(MunicipalityFilter):
         places = {inspection_place(name) for name in found}
         return queryset.filter(
             Q(petition__municipality__in=found)
+            | Q(letter_of__municipality__in=found)
             | Q(petition=None, request=None, municipality__in=places)
             | Q(petition=None, request__municipality__in=places)
         )
@@ -185,7 +188,7 @@ class MessageFilter(admin.SimpleListFilter):
             case "received":
                 return queryset.filter(incoming=True, draft_id=None)
             case "unlinked":
-                return queryset.filter(petition=None)
+                return queryset.filter(petition=None, letter_of=None)
             case "draft":
                 return queryset.filter(draft_id__isnull=False)
             case "sent":
@@ -729,7 +732,7 @@ class ReceivedForm(forms.ModelForm):
         )
         request = self.fields["request"]
         request.queryset = Message.objects.filter(
-            incoming=False, sent_at__isnull=False, petition=None, answers=None, request=None
+            incoming=False, sent_at__isnull=False, petition=None, letter_of=None, answers=None, request=None
         ).order_by("-sent_at")
         request.empty_label = "Nije povezana"
         request.label_from_instance = lambda sent: f"{sent.subject}, {sent.address}, poslata {sent.sent_at:%d.%m.%Y.}"
@@ -785,6 +788,19 @@ class AnswerForm(forms.ModelForm):
         return text
 
 
+def answer_state(petition):
+    """Whether the inspection answered a sent petition in time, by the same rules as on the page of its case."""
+    if not petition.sent_at:
+        return None
+    state = summary(petition)
+    deadline = date_format(state["deadline"], "j.n.Y.")
+    if state["status"] == "answered":
+        return f"Odgovoreno {date_format(state['answered_on'], 'j.n.Y.')}"
+    if state["status"] == "overdue":
+        return f"Rok istekao {deadline}, bez odgovora"
+    return f"Čeka odgovor do {deadline}"
+
+
 def request_of(message):
     """The request of ours that starts the conversation of a message, if there is one, see Message.is_request."""
     if message.request:
@@ -806,10 +822,19 @@ class MessageAdmin(admin.ModelAdmin):
         "last_time",
     ]
     list_filter = [MessageMunicipalityFilter, MessageFilter, UnopenedFilter]
-    list_select_related = ["petition", "request"]
+    list_select_related = ["petition", "letter_of", "request"]
     ordering = [MESSAGE_TIME.desc()]
     show_facets = admin.ShowFacets.ALWAYS
-    search_fields = ["subject", "address", "name", "text", "petition__building", "petition__reports__reference"]
+    search_fields = [
+        "subject",
+        "address",
+        "name",
+        "text",
+        "petition__building",
+        "petition__reports__reference",
+        "letter_of__building",
+        "letter_of__reports__reference",
+    ]
     actions = ["delete_selected"]
 
     def get_queryset(self, request):
@@ -826,7 +851,8 @@ class MessageAdmin(admin.ModelAdmin):
 
     @admin.action(description="Obriši označene prepiske", permissions=["delete"])
     def delete_selected(self, request, queryset):
-        selected = same_conversations(queryset)
+        # A sent petition stays in the list, so its first message stays too, see Message.letter_of.
+        selected = same_conversations(queryset).filter(letter_of=None)
         if request.POST.get("post"):
             # Only what the page for the confirmation has shown, without emails that came after it.
             selected = selected.filter(pk__in=request.POST.getlist(ACTION_CHECKBOX_NAME))
@@ -834,25 +860,25 @@ class MessageAdmin(admin.ModelAdmin):
 
     @admin.display(description="prepiska")
     def title(self, message):
-        return with_dot(str(message.petition or message), message.is_unopened)
+        return with_dot(str(message.about or message), message.is_unopened)
 
     @admin.display(description="predstavka", ordering="petition")
     def petition_link(self, message):
-        if not message.petition and request_of(message):
+        if not message.about and request_of(message):
             return "Bez predstavke"
-        return petition_link(message.petition) or "Nije izabrana"
+        return petition_link(message.about) or "Nije izabrana"
 
     @admin.display(description="opština ili grad", ordering="petition__municipality")
     def municipality(self, message):
-        if message.petition:
-            return message.petition.municipality
+        if message.about:
+            return message.about.municipality
         request = request_of(message)
         return request and request.municipality or None
 
     @admin.display(description="stanje")
     def conversation_state(self, message):
         request = request_of(message)
-        deadline = request and request.request_state
+        deadline = request.request_state if request else message.about and answer_state(message.about)
         if not message.draft_id:
             state = "Primljena poruka" if message.incoming else "Poslata poruka"
             return format_html("{}<br>{}", state, deadline) if deadline else state
@@ -919,6 +945,9 @@ class MessageAdmin(admin.ModelAdmin):
             "can_request_answer": can_request_answer(),
         }
         message = self.get_queryset(request).filter(pk=unquote(object_id)).first()
+        if message and message.letter_of:
+            # The petition itself is read on its own page, with the emails about it.
+            return redirect("admin:reports_petition_change", message.letter_of.pk)
         if message:
             context["conversation"] = conversation(message.petition, message)
             # The assistant drafts only the first answer to an email, see AnswerCreateView.
