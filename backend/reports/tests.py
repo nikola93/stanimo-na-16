@@ -535,6 +535,7 @@ class ReportApiTests(TestCase):
         page = self.client.get(changelist)
         self.assertEqual([row.pk for row in page.context["cl"].result_list], [letter.pk])
         self.assertContains(page, f"Čeka odgovor do {deadline.day}.{deadline.month}.{deadline.year}.")
+        self.assertContains(page, '<td class="field-place">Novi Sad</td>')
         self.assertContains(self.client.get(changelist, {"municipality": "novi sad"}), "Čeka odgovor do")
         self.assertNotContains(self.client.get(changelist, {"state": "unlinked"}), "Čeka odgovor do")
         self.assertRedirects(
@@ -933,7 +934,7 @@ class MailTests(TestCase):
         self.assertEqual(request.municipality, "Beograd")
 
         changelist = reverse("admin:reports_message_changelist")
-        self.assertContains(self.client.get(changelist), '<td class="field-municipality">Beograd</td>')
+        self.assertContains(self.client.get(changelist), '<td class="field-place">Beograd</td>')
         self.assertContains(self.client.get(changelist, {"municipality": "beograd"}), "Zahtev")
         self.assertNotContains(self.client.get(changelist, {"municipality": "nis"}), "Zahtev")
         # A petition still has no place to choose.

@@ -815,7 +815,7 @@ class MessageAdmin(admin.ModelAdmin):
     list_display = [
         "title",
         "petition_link",
-        "municipality",
+        "place",
         "conversation_state",
         "message_count",
         "last_message",
@@ -869,7 +869,7 @@ class MessageAdmin(admin.ModelAdmin):
         return petition_link(message.about) or "Nije izabrana"
 
     @admin.display(description="opština ili grad", ordering="petition__municipality")
-    def municipality(self, message):
+    def place(self, message):
         if message.about:
             return message.about.municipality
         request = request_of(message)
