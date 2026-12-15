@@ -9,6 +9,7 @@
 {# A copy of frontend/public/favicon.svg, because locally the site is on another port. #}
 <link rel="icon" type="image/svg+xml" href="{% static "theme/favicon.svg" %}">
 <link rel="stylesheet" href="{% static "theme/admin.css" %}">
+<script type="module" src="{% static "theme/menu.js" %}"></script>
 {% endblock %}
 
 {% block branding %}
@@ -23,7 +24,14 @@
   {% if perms.cases.view_case %}<a href="{% url 'admin:cases_case_changelist' %}">Slučajevi</a>{% endif %}
   {% if perms.reports.view_message %}<a href="{% url 'admin:reports_message_changelist' %}">Poruke{% unopened_messages as count %}{% include "admin/unopened.html" %}</a>{% endif %}
   <a href="{{ site_url }}">Sajt</a>
-  <a href="{% url 'admin:password_change' %}">Lozinka</a>
+  <details class="settings-menu">
+    <summary>Podešavanja{% if perms.reports.view_notice %}{% unopened_notices as count %}{% include "admin/unopened.html" %}{% endif %}</summary>
+    <ul>
+      {% if perms.reports.view_notice %}<li><a href="{% url 'admin:reports_notice_changelist' %}">Obaveštenja{% include "admin/unopened.html" %}</a></li>{% endif %}
+      {% if perms.auth.view_user %}<li><a href="{% url 'admin:auth_user_changelist' %}">Korisnici</a></li>{% endif %}
+      <li><a href="{% url 'admin:password_change' %}">Lozinka</a></li>
+    </ul>
+  </details>
   <form id="logout-form" method="post" action="{% url 'admin:logout' %}">
     {% csrf_token %}
     <button type="submit">Odjava</button>

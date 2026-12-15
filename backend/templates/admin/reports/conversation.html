@@ -24,17 +24,19 @@
 <details{% if email == conversation.opened %} open{% endif %}{% if email.incoming %} class="received"{% endif %}>
   <summary>
     <strong>{% if email.incoming %}{{ email.name|default:email.address|default:"Nepoznat pošiljalac" }}{% else %}Mi{% endif %}</strong> <span>{{ email.sent_at|default:email.created_at|date:"j.n.Y. H:i" }}</span>
-    <span class="preview">{% if email.incoming and petition and not email.is_from_recipient %}<strong>Druga adresa.</strong> {% endif %}{{ email.text|truncatewords:14 }}</span>
+    <span class="preview">{% if email.incoming and petition and not email.is_from_recipient %}<strong>Druga adresa.</strong> {% elif email.incoming and petition and not email.sender_checked %}<strong>Pošiljalac nije proveren.</strong> {% endif %}{{ email.text|truncatewords:14 }}</span>
   </summary>
   <p>{% if email.incoming %}Od{% else %}Kome{% endif %}: {{ email.address|default:"Adresa nije poznata" }}<br>Naslov: {{ email }}{% if email.sent_by %}<br>Poslao nalog: {{ email.sent_by }}{% endif %}</p>
   {% if email.incoming and petition and not email.is_from_recipient %}
   <p class="notice"><strong>Nije sa adrese kojoj je predstavka poslata.</strong> Svako može da piše na našu adresu i da navede broj predstavke. Pre odgovora proverite ko je pošiljalac.</p>
+  {% elif email.incoming and petition and not email.sender_checked %}
+  <p class="notice"><strong>Pošiljalac nije proveren, pa se ovaj imejl ne vidi na sajtu.</strong> Domen pošiljaoca ga nije potpisao, a adresu pošiljaoca svako može da upiše. Ako ste sigurni da je pravi, na primer po broju predmeta, označite to na <a href="{% url 'admin:reports_message_change' email.pk %}">stranici poruke</a>.</p>
   {% endif %}
   <div class="letter">{{ email.text|default:"(bez teksta)" }}</div>
   {% if email.request_state %}
   <p class="notice"><strong>{{ email.request_state }}.</strong> Rok za odgovor na zahtev za informacije je 15 dana od prijema. Ustanova može da ga produži na 40 dana ako to javi u tih 15 dana.</p>
   {% endif %}
-  {% if email.sent_at or email.incoming and petition and email.is_from_recipient %}
+  {% if email.sent_at or petition and email.is_public %}
   {% include "admin/reports/publish.html" with item=email kind="message" %}
   {% endif %}
   {% if email.attachments.all %}

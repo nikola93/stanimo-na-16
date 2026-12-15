@@ -36,12 +36,24 @@ from .mail import (
     same_conversations,
     send_answer,
 )
-from .models import Issue, Message, MessageAttachment, Petition, Report, ReportPhoto, last, municipality_choices
+from .models import (
+    Issue,
+    Message,
+    MessageAttachment,
+    Notice,
+    Petition,
+    Report,
+    ReportPhoto,
+    last,
+    municipality_choices,
+)
 from .municipalities import MUNICIPALITIES
 from .petition import can_send, chosen_inspections, make_case, make_petition, send_petition, send_trial, write_petition
 from .similar import similar_reports, simplify
 
 logger = logging.getLogger(__name__)
+# Rows on one page of a list. A longer page is hard to scan.
+PER_PAGE = 10
 
 admin.site.site_header = "Stanimo na 16"
 admin.site.site_title = "Stanimo na 16"
@@ -290,6 +302,43 @@ class GroupedChangeList(ChangeList):
                         self.group_headings[index] = heading(group)
 
 
+class MarkReadAdmin(admin.ModelAdmin):
+    """A button over the list and an action for the chosen rows, after which nothing there counts as new."""
+
+    def unopened(self, queryset):
+        """What among these nobody has opened yet."""
+        return queryset.filter(opened_at=None)
+
+    @admin.action(description="Označi kao pročitano", permissions=["view"])
+    def mark_read(self, request, queryset):
+        count = self.unopened(queryset).update(opened_at=timezone.now())
+        messages.success(request, "Sve je već bilo pročitano." if not count else "Označeno je kao pročitano.")
+        if UnopenedFilter.parameter_name in request.GET:
+            # The rows would just disappear from the list, so it starts over without filters.
+            return redirect(f"admin:{self.opts.app_label}_{self.opts.model_name}_changelist")
+        return None
+
+    def mark_all_read_view(self, request):
+        if request.method != "POST":
+            return HttpResponseNotAllowed(["POST"])
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        self.mark_read(request, self.model.objects.all())
+        return redirect(f"admin:{self.opts.app_label}_{self.opts.model_name}_changelist")
+
+    def get_urls(self):
+        url = path(
+            "mark-read/",
+            self.admin_site.admin_view(self.mark_all_read_view),
+            name=f"{self.opts.app_label}_{self.opts.model_name}_mark_read",
+        )
+        return [url, *super().get_urls()]
+
+    def changelist_view(self, request, extra_context=None):
+        context = {"has_unopened": self.unopened(self.model.objects.all()).exists()}
+        return super().changelist_view(request, context | (extra_context or {}))
+
+
 class GroupedAdmin(admin.ModelAdmin):
     # {column: (the group of a row, the heading of a group)}. The list is first sorted by the first column.
     grouped_by = {}
@@ -334,8 +383,9 @@ class ReportForm(forms.ModelForm):
 
 
 @admin.register(Report)
-class ReportAdmin(GroupedAdmin):
+class ReportAdmin(MarkReadAdmin, GroupedAdmin):
     form = ReportForm
+    list_per_page = PER_PAGE
     list_display = [
         "number",
         "created_at",
@@ -348,7 +398,7 @@ class ReportAdmin(GroupedAdmin):
         "photo_count",
     ]
     list_select_related = ["case", "petition"]
-    actions = ["make_one_petition"]
+    actions = ["make_one_petition", "mark_read"]
     show_facets = admin.ShowFacets.ALWAYS
     list_filter = [
         "status",
@@ -609,6 +659,7 @@ class PetitionAdmin(GroupedAdmin):
     """Petitions are made from reports. Drafts can be changed and sent, sent ones can only be read."""
 
     form = PetitionForm
+    list_per_page = PER_PAGE
     list_display = ["building", "state", "inspection_names", "report_links", "case_links", "created_at"]
     list_filter = [MunicipalityFilter, PetitionCaseFilter, SentFilter]
     show_facets = admin.ShowFacets.ALWAYS
@@ -720,7 +771,7 @@ class ReceivedForm(forms.ModelForm):
 
     class Meta:
         model = Message
-        fields = ["petition", "request", "is_receipt"]
+        fields = ["petition", "request", "is_receipt", "sender_checked"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -809,9 +860,10 @@ def request_of(message):
 
 
 @admin.register(Message)
-class MessageAdmin(admin.ModelAdmin):
+class MessageAdmin(MarkReadAdmin):
     """Emails from the inspections, and ours to them. The list has one row for each conversation."""
 
+    list_per_page = PER_PAGE
     list_display = [
         "title",
         "petition_link",
@@ -835,7 +887,7 @@ class MessageAdmin(admin.ModelAdmin):
         "letter_of__building",
         "letter_of__reports__reference",
     ]
-    actions = ["delete_selected"]
+    actions = ["mark_read", "delete_selected"]
 
     def get_queryset(self, request):
         if request.resolver_match.url_name == "reports_message_changelist":
@@ -848,6 +900,10 @@ class MessageAdmin(admin.ModelAdmin):
         # Finds the conversation by any of its messages, not only by the last one.
         found, _ = super().get_search_results(request, Message.objects.all(), search_term)
         return queryset.filter(conversation__in=same_conversations(found).values("conversation")), False
+
+    def unopened(self, queryset):
+        # A row is a conversation, and only received emails can be new.
+        return same_conversations(queryset).filter(incoming=True, opened_at=None)
 
     @admin.action(description="Obriši označene prepiske", permissions=["delete"])
     def delete_selected(self, request, queryset):
@@ -895,7 +951,14 @@ class MessageAdmin(admin.ModelAdmin):
         sender = (message.name or message.address or "Nepoznat pošiljalac") if message.incoming else "Mi"
         # Anyone can write the number of a petition, see conversation.html.
         is_stranger = message.incoming and message.petition and not message.is_from_recipient
-        warning = mark_safe("<strong>Druga adresa.</strong> ") if is_stranger else ""
+        is_unchecked = message.incoming and message.petition and not is_stranger and not message.sender_checked
+        warning = (
+            mark_safe("<strong>Druga adresa.</strong> ")
+            if is_stranger
+            else mark_safe("<strong>Pošiljalac nije proveren.</strong> ")
+            if is_unchecked
+            else ""
+        )
         return format_html("{}{}: {}", warning, sender, Truncator(message.text).words(14))
 
     @admin.display(description="vreme", ordering=MESSAGE_TIME)
@@ -909,7 +972,7 @@ class MessageAdmin(admin.ModelAdmin):
 
     def get_fieldsets(self, request, obj=None):
         if obj and obj.incoming:
-            return [(None, {"fields": ["petition", "request", "is_receipt"]})]
+            return [(None, {"fields": ["petition", "request", "is_receipt", "sender_checked"]})]
         return [(None, {"fields": ["municipality", "subject", "text"] if obj and obj.is_request else ["subject", "text"]})]
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
@@ -1097,3 +1160,38 @@ class MessageAdmin(admin.ModelAdmin):
             filename=attachment.name,
             content_type="application/octet-stream",
         )
+
+
+@admin.register(Notice)
+class NoticeAdmin(MarkReadAdmin):
+    """What happened on the server, under "Podešavanja". Only the server writes notices, a person reads and deletes."""
+
+    list_display = ["last_at", "level_label", "source", "short_text", "count"]
+    actions = ["mark_read", "delete_selected"]
+    list_filter = ["level"]
+    list_per_page = PER_PAGE
+    search_fields = ["source", "text"]
+    fields = ["level", "source", "text", "count", "created_at", "last_at"]
+    readonly_fields = fields
+
+    @admin.display(description="vrsta", ordering="level")
+    def level_label(self, notice):
+        return with_dot(notice.get_level_display(), notice.opened_at is None)
+
+    @admin.display(description="šta se desilo")
+    def short_text(self, notice):
+        return Truncator(notice.text).words(25)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def changelist_view(self, request, extra_context=None):
+        response = super().changelist_view(request, {"title": "Obaveštenja", **(extra_context or {})})
+        # Seen once the list has been shown. The page still has the dots, because it keeps the rows it loaded.
+        if "cl" in (getattr(response, "context_data", None) or {}):
+            shown = [notice.pk for notice in response.context_data["cl"].result_list]
+            mark_opened(request, Notice.objects.filter(pk__in=shown))
+        return response

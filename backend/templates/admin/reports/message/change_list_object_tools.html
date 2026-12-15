@@ -1,4 +1,5 @@
 {# A message without a petition, such as a request for information. See new_request_view() in reports/admin.py. #}
+{% include "admin/mark_read.html" %}
 {% if can_write %}
 <li>
   <form method="post" action="{% url 'admin:reports_message_new_request' %}">

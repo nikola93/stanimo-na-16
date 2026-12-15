@@ -268,6 +268,14 @@ class Message(models.Model):
         default=False,
         help_text="Na primer automatski odgovor ili broj predmeta. Na sajtu se ne računa kao odgovor inspekcije.",
     )
+    # Anyone can write any address in From. Only an email that the domain of that address signed (DKIM) is shown
+    # on the site by itself, see signed_by_sender() in mail.py. A person can confirm the others.
+    sender_checked = models.BooleanField(
+        "pošiljalac je proveren",
+        default=False,
+        help_text="Označite kada ste sigurni da je imejl zaista poslala ova adresa, na primer kada ste proverili "
+        "broj predmeta. Tek tada se vidi na sajtu.",
+    )
     # See hide_text in Petition.
     hide_text = models.BooleanField("tekst sakriven", default=False, editable=False)
     # The same as in Report, for received emails.
@@ -347,10 +355,41 @@ class Message(models.Model):
         return f"Čeka odgovor do {date_format(deadline, 'j.n.Y.')}"
 
     @property
+    def is_public(self):
+        """A received email that the page of the case shows: from an address that the petition went to, and checked."""
+        return self.incoming and self.sender_checked and self.is_from_recipient
+
+    @property
     def is_from_recipient(self):
         """Whether it comes from a domain that the petition was sent to. Anyone can write, so a person must know."""
         domains = {address.rpartition("@")[2].lower() for address in self.petition.sent_to} if self.petition else set()
         return self.address.rpartition("@")[2].lower() in domains
+
+
+class Notice(models.Model):
+    """Something on the server that a person should know about, such as a failed backup or an error. See notices.py."""
+
+    class Level(models.TextChoices):
+        INFO = "info", "Obaveštenje"
+        ERROR = "error", "Greška"
+
+    level = models.CharField("vrsta", max_length=10, choices=Level, default=Level.ERROR)
+    source = models.CharField("odakle", max_length=100)
+    text = models.TextField("šta se desilo")
+    # The same error again, before anybody opened it, only counts up.
+    count = models.PositiveIntegerField("puta", default=1)
+    created_at = models.DateTimeField("prvi put", auto_now_add=True)
+    last_at = models.DateTimeField("poslednji put", default=timezone.now)
+    # The same as in Report. Only errors are new: the menu shows how many nobody has seen.
+    opened_at = models.DateTimeField("otvoreno", null=True, editable=False)
+
+    class Meta:
+        verbose_name = "obaveštenje"
+        verbose_name_plural = "obaveštenja"
+        ordering = ["-last_at"]
+
+    def __str__(self):
+        return f"{self.source}: {self.text[:60]}"
 
 
 class MessageAttachment(models.Model):

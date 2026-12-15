@@ -16,7 +16,7 @@ from django.utils.text import slugify
 from cases.models import Case
 
 from .inspections import inspections_for
-from .models import Issue, Message, Petition, Report, ReportPhoto, last
+from .models import BuildingType, Issue, Message, Petition, Report, ReportPhoto, last
 from .similar import similar_cases, similar_reports, simplify
 
 LETTER = """\
@@ -140,12 +140,25 @@ def give_case(reports, case=None):
     Report.objects.filter(pk__in=[report.pk for report in without]).update(case=case)
 
 
+# Stations, railways and bridges on state roads are often for the republic inspection (Zakon o planiranju i izgradnji,
+# član 133), but not always. When it is not clear, the petition goes to both, and they pass it on.
+FOR_BOTH = {BuildingType.TRANSPORT, BuildingType.BRIDGE}
+
+
+def first_inspections(reports):
+    """The inspections that a new draft goes to: the most likely one, or both when the type of building leaves it open."""
+    municipal, republic = (inspection.key for inspection in inspections_for(reports[0].municipality)[:2])
+    if any(report.building_type in FOR_BOTH for report in reports):
+        return [municipal, republic]
+    return [municipal]
+
+
 def make_petition(reports, user=None, automatic=False, case=None):
-    """Saves a draft for the most likely inspection, with all photos. The reports must be for the same inspection."""
+    """Saves a draft for the most likely inspections, with all photos. The reports must be for the same inspection."""
     give_case(reports, case)
     petition = Petition.objects.create(
         municipality=reports[0].municipality,
-        inspections=[inspections_for(reports[0].municipality)[0].key],
+        inspections=first_inspections(reports),
         reply_to=parseaddr(settings.PETITION_SENDER)[1],
         automatic=automatic,
     )

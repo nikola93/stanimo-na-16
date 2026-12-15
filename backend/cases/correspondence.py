@@ -35,12 +35,14 @@ QUOTE_START = re.compile(
 )
 # The greeting before a signature. What follows it is the signature.
 CLOSING = re.compile(
-    r"^\s*(s poštovanjem|srdačan pozdrav|srdačno|pozdrav|lep pozdrav|hvala|"
-    r"с поштовањем|срдачан поздрав|срдачно|поздрав|леп поздрав|хвала)\b.{0,20}$",
+    r"^\s*(sa? poštovanjem|srdačan pozdrav|srdačno|pozdrav|lep pozdrav|hvala|"
+    r"са? поштовањем|срдачан поздрав|срдачно|поздрав|леп поздрав|хвала)\b.{0,20}$",
     re.IGNORECASE,
 )
-WORD = r"[A-ZČĆŠĐŽА-ЯЂЈЉЊЋЏ][a-zčćšđža-яђјљњћџ]+"
-# Capitalized words in a row, such as "Poštovani Marko Petroviću" or "Gradska uprava".
+UPPER = "A-ZČĆŠĐŽА-ЯЂЈЉЊЋЏ"
+# A capitalized word, or one in capitals, as names often are under the signature of an official letter.
+WORD = rf"[{UPPER}](?:[a-zčćšđža-яђјљњћџ]+|[{UPPER}]+)"
+# Capitalized words in a row, such as "Poštovani Marko Petroviću", "Gradska uprava" or "MARKO PETROVIĆ".
 CAPITALIZED = re.compile(rf"\b{WORD}(-{WORD})?([ \t]+{WORD}(-{WORD})?)*\b")
 # Most Serbian surnames end in -ić, in any case: Petrović, Petrovića, Petroviću...
 SURNAME = re.compile(r"[A-ZČĆŠĐŽА-ЯЂЈЉЊЋЏ][a-zčćšđža-яђјљњћџ]+(ić|ић)(a|u|em|i|e|а|у|ем|и|е)?")
@@ -90,10 +92,12 @@ def remove_names(text, surnames):
 
     def words(match):
         tokens = match.group(0).split()
+        # The checks see "MARKO" as "Marko". The text keeps the words as they were written.
+        titled = [token.capitalize() if token.isupper() else token for token in tokens]
         # A first name alone can be an ordinary word, such as Nada or Vera, so it needs a surname after it.
-        names = [bool(SURNAME.fullmatch(token)) for token in tokens]
-        for index in range(len(tokens) - 1):
-            if is_first_name(tokens[index]):
+        names = [bool(SURNAME.fullmatch(token)) for token in titled]
+        for index in range(len(titled) - 1):
+            if is_first_name(titled[index]):
                 names[index] = names[index + 1] = True
         # The word before each place also says what is there: "inženjer" before the run, or "Inženjer" in it.
         before = re.search(r"([\w.]+)[ \t]+$", match.string[: match.start()])
@@ -109,9 +113,10 @@ def remove_names(text, surnames):
             elif not previous:
                 result.append(NAME)
             last = name and not any(names[index + 1 : index + 2])
-            known = SURNAME.fullmatch(token) or is_first_name(token) or token.lower() in PLACE_WORDS
+            known = SURNAME.fullmatch(titled[index]) or is_first_name(titled[index]) or token.lower() in PLACE_WORDS
             if last and not known and len(token) > 3:
-                surnames.add(token)
+                # In capitals here, but a later mention is usually written normally: DRLJO, then Drlje.
+                surnames.add(titled[index])
             previous = name
         return " ".join(result)
 
@@ -171,8 +176,9 @@ def public_messages(petition):
     ]
     for message in petition.messages.all():
         if message.incoming:
-            # Anyone can write to the address of the site, so only the recipients of the petition count.
-            if not message.is_from_recipient:
+            # Anyone can write to the address of the site, and with any sender, so only the recipients of the
+            # petition count, and only when their domain signed the email or a person confirmed it.
+            if not message.is_public:
                 continue
             kind, at = ("receipt" if message.is_receipt else "answer"), message.created_at
         elif message.sent_at:

@@ -92,6 +92,7 @@ def describe_message(message):
         "state": message.state,
         "address": message.address,
         "is_from_recipient": message.is_from_recipient,
+        "sender_checked": message.sender_checked,
         "answers": message.answers_id,
         "answer_requested": message.is_answer_awaited,
         "created_at": message.created_at,

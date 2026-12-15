@@ -116,13 +116,20 @@ class CaseTests(TestCase):
 
         def received(petition, address, days_ago, text="Odgovor.", **fields):
             message = Message.objects.create(
-                petition=petition, incoming=True, address=address, subject="Re: Predstavka", text=text, **fields
+                petition=petition,
+                incoming=True,
+                address=address,
+                subject="Re: Predstavka",
+                text=text,
+                **{"sender_checked": True, **fields},
             )
             Message.objects.filter(pk=message.pk).update(created_at=timezone.now() - timedelta(days=days_ago))
 
         answered = petition(days_ago=40)
         received(answered, "pisarnica@inspekcija.novisad.rs", 39, is_receipt=True)
         received(answered, "neko@example.org", 38)
+        # From the right domain, but nothing proves that it really sent it.
+        received(answered, "inspektor@inspekcija.novisad.rs", 37, text="Lažni odgovor.", sender_checked=False)
         received(
             answered,
             "inspektor@inspekcija.novisad.rs",
@@ -173,6 +180,7 @@ class CaseTests(TestCase):
         )
         self.assertEqual(messages[3]["text"], "")
         self.assertNotIn("neko@", str(messages))
+        self.assertNotIn("Lažni", str(messages))
 
         Case.objects.filter(pk=self.case.pk).update(is_published=False)
         self.assertEqual(self.client.get(url).status_code, 404)
@@ -284,4 +292,22 @@ class PublicTextTests(SimpleTestCase):
         self.assertEqual(
             public_text(f"Izvor: {link}\nJMBG 0101990800001, telefon 064 123 4567, www.primer.rs/0641234567."),
             f"Izvor: {link}\nJMBG [broj uklonjen], telefon [telefon uklonjen], www.primer.rs/0641234567.",
+        )
+
+    def test_removes_names_in_capitals_under_an_official_letter(self):
+        self.assertEqual(
+            public_text(
+                "REPUBLIKA SRBIJA\nGRADSKA UPRAVA GRADA BEOGRADA\nPredmet: OŠ VUK KARADŽIĆ, ULICA NIKOLE PAŠIĆA\n"
+                "Izlazak na teren je zakazan.\n\nGRAĐEVINSKI INSPEKTOR\nMARKO PETROVIĆ\nНАЧЕЛНИК\nМИЛАН ЈОВАНОВИЋ\n"
+                "Inženjer EDIN DRLJO je bio prisutan, a Drljo je potpisao zapisnik."
+            ),
+            "REPUBLIKA SRBIJA\nGRADSKA UPRAVA GRADA BEOGRADA\nPredmet: OŠ VUK KARADŽIĆ, ULICA NIKOLE PAŠIĆA\n"
+            "Izlazak na teren je zakazan.\n\nGRAĐEVINSKI INSPEKTOR\n[ime uklonjeno]\nНАЧЕЛНИК\n[ime uklonjeno]\n"
+            "Inženjer [ime uklonjeno] je bio prisutan, a [ime uklonjeno] je potpisao zapisnik.",
+        )
+
+    def test_signature_after_sa_postovanjem_is_removed(self):
+        self.assertEqual(
+            public_text("Predmet je zaveden.\nSa poštovanjem,\nOdsek za građevinsku inspekciju\n011/123-4567"),
+            "Predmet je zaveden.\nSa poštovanjem,\n[potpis uklonjen]",
         )

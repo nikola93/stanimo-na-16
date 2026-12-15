@@ -5,6 +5,7 @@ Anyone can write to that address, so nothing in an email is trusted.
 """
 
 import json
+import logging
 import re
 import secrets
 from email import policy
@@ -13,6 +14,8 @@ from email.utils import make_msgid, parseaddr
 from html.parser import HTMLParser
 from urllib.request import Request, urlopen
 
+import dkim
+from dkim.dnsplug import get_txt
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.mail import EmailMessage
@@ -28,10 +31,14 @@ from rest_framework.views import APIView
 
 from .models import Message, MessageAttachment, Petition
 
+logger = logging.getLogger(__name__)
+
 # Cloudflare accepts emails up to 25 MB. The same limit is in deploy/nginx.conf.
 MAX_MAIL_MB = 26
 MAX_TEXT = 100_000
 MAX_ATTACHMENTS = 20
+# More signatures than this are not checked. One or two are usual.
+MAX_SIGNATURES = 5
 
 
 class HasMailKey(BasePermission):
@@ -187,6 +194,44 @@ def find_request(email, subject):
     return None
 
 
+def find_key(name, timeout=5):
+    """The public key of a DKIM signature, from DNS. Tests replace it."""
+    return get_txt(name, timeout=timeout)
+
+
+def is_same_domain(signer, domain):
+    """Whether one of them is the other or under it: beograd.gov.rs signs for inspekcija.beograd.gov.rs."""
+    return signer == domain or domain.endswith(f".{signer}") or signer.endswith(f".{domain}")
+
+
+def signed_by_sender(raw, address):
+    """Whether the domain of the sender signed the email (DKIM), so that nobody else could have written it.
+
+    The From line alone proves nothing: anyone can write an address of an inspection there. A signature checks the
+    whole email with a key that only the domain publishes. Many offices do not sign, so a person can still confirm.
+    """
+    domain = address.rpartition("@")[2].lower()
+    if not domain:
+        return False
+    try:
+        checker = dkim.DKIM(raw, timeout=5)
+    except Exception:  # Not even the headers can be read.
+        return False
+    names = [name.lower() for name, _ in checker.headers]
+    # With two From lines, the signature can be for another one than the one that is read.
+    if names.count(b"from") != 1:
+        return False
+    count = names.count(b"dkim-signature")
+    for index in range(min(count, MAX_SIGNATURES)):
+        try:
+            # Another server on the way, such as a mailing list, can also sign, so its domain must be the sender's.
+            if checker.verify(idx=index, dnsfunc=find_key) and is_same_domain(checker.domain.decode().lower(), domain):
+                return True
+        except Exception:  # A broken signature, or DNS does not answer. Then a person decides.
+            logger.info("A DKIM signature could not be checked", exc_info=True)
+    return False
+
+
 def receive(raw):
     email = BytesParser(policy=policy.default).parsebytes(raw)
     message_id = clean(header(email, "Message-ID"), 995)
@@ -209,6 +254,7 @@ def receive(raw):
             subject=subject,
             text=text,
             message_id=message_id,
+            sender_checked=signed_by_sender(raw, address),
         )
         for _, (file_name, data) in zip(range(MAX_ATTACHMENTS), attachments(email, body)):
             MessageAttachment.objects.create(

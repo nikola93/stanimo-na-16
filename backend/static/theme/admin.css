@@ -479,7 +479,8 @@ input[type='checkbox'] {
 
 input[type='checkbox']:checked {
   background: var(--ink)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E");
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E")
+    center / 16px no-repeat;
 }
 
 @media (forced-colors: active) {
@@ -848,9 +849,19 @@ tfoot td {
   margin: 0;
 }
 
-.actions span:is(.all, .action-counter, .clear, .question) {
+.actions span:is(.all, .action-counter, .action-total, .clear, .question) {
   margin: 0;
   font-size: 0.8rem;
+}
+
+/* "0 od 10 izabranih" says nothing until a row is chosen. */
+#changelist-form:not(:has(.action-select:checked)) .actions :is(.action-counter, .action-total) {
+  display: none;
+}
+
+/* "Izaberi sve" chooses the whole list, and then Django shows its own number. */
+.actions:has(.all:not(.hidden)) .action-total {
+  display: none;
 }
 
 #changelist .changelist-footer {
@@ -1083,9 +1094,15 @@ tfoot td {
   margin: 0 0 8px;
 }
 
-.petition .field :is(input, textarea) {
+.petition .field :is(input:not([type='checkbox']), textarea) {
   width: 100%;
   margin: 0;
+}
+
+.petition .field > label:has(input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .petition textarea {
@@ -1299,4 +1316,60 @@ tfoot td {
   .petition dl div {
     grid-template-columns: 1fr;
   }
+}
+
+/* The previous and the next page, see templates/admin/pagination.html. */
+.paginator .disabled {
+  display: inline-block;
+  padding: 2px 6px;
+  color: var(--body-quiet-color);
+  opacity: 0.5;
+}
+
+/* "Podešavanja" in the menu: notices, users and the password. See base_site.html. */
+.settings-menu {
+  position: relative;
+}
+
+.settings-menu summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.settings-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-menu summary::after {
+  content: ' ▾';
+}
+
+.settings-menu summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.settings-menu ul {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 12rem;
+  margin: 0;
+  padding: 6px 0;
+  border: 1px solid var(--hairline-color);
+  background: var(--body-bg);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 12%);
+  list-style: none;
+}
+
+.settings-menu li {
+  padding: 0;
+  list-style: none;
+}
+
+.settings-menu li a {
+  display: block;
+  padding: 4px 14px;
+  white-space: nowrap;
 }

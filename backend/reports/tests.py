@@ -1,4 +1,5 @@
 import json
+import logging
 import re
 from datetime import date, timedelta
 from decimal import Decimal
@@ -13,6 +14,7 @@ from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
@@ -25,7 +27,8 @@ from cases.models import Case
 
 from .inspections import CONTACTS, EMAIL_NOTES, NO_EMAIL, inspections_for
 from .mail import make_answer
-from .models import Message, Petition, Report, ReportPhoto
+from .notices import NoticeHandler
+from .models import Message, Notice, Petition, Report, ReportPhoto
 from .municipalities import MUNICIPALITIES
 from .petition import describe_building
 from .serializers import MAX_PHOTOS
@@ -452,6 +455,10 @@ class ReportApiTests(TestCase):
         self.assertEqual(petition.reports.get(), second)
 
     @override_settings(RESEND_API_KEY="test")
+    def test_a_station_or_a_bridge_goes_to_both_inspections(self):
+        petition = self.make_petition(building_type="transport", building_name="Železnička stanica")
+        self.assertEqual(petition.inspections, ["municipal", "republic"])
+
     def test_too_large_photos_are_not_sent(self):
         petition = self.make_petition(photos=[make_photo()])
 
@@ -551,7 +558,12 @@ class ReportApiTests(TestCase):
         self.assertContains(self.client.get(changelist), ", bez odgovora")
 
         Message.objects.create(
-            petition=petition, incoming=True, address=petition.sent_to[0], subject="Re", text="Izlazimo na teren."
+            petition=petition,
+            incoming=True,
+            address=petition.sent_to[0],
+            subject="Re",
+            text="Izlazimo na teren.",
+            sender_checked=True,
         )
         page = self.client.get(changelist)
         [row] = page.context["cl"].result_list
@@ -846,8 +858,13 @@ class MailTests(TestCase):
         petition.reports.set(reports)
         return petition
 
-    def receive(self, key="mail-key", sender="Inspekcija <inspekcija@novisad.example>", attach=(), html="", **headers):
+    def receive(
+        self, key="mail-key", sender="Inspekcija <inspekcija@novisad.example>", attach=(), html="", signed=(), **headers
+    ):
         email = EmailMessage()
+        # Only the domains and whether a signature is good are faked, see fake_verify().
+        for domain in signed:
+            email["DKIM-Signature"] = f"v=1; a=rsa-sha256; d={domain}; s=s1; h=from:subject; bh=YWJj; b=YWJj"
         email["From"] = sender
         email["Subject"] = headers.pop("subject", "Re: Predstavka")
         email["Message-ID"] = headers.pop("message_id", "<1@novisad.example>")
@@ -861,7 +878,7 @@ class MailTests(TestCase):
         return self.client.generic(
             "POST",
             reverse("mail"),
-            email.as_bytes(),
+            headers.pop("before", b"") + email.as_bytes(),
             content_type="message/rfc822",
             headers={"Authorization": f"Bearer {key}"},
         )
@@ -924,6 +941,25 @@ class MailTests(TestCase):
         self.receive(sender="Neko <neko@drugi.example>", subject="Pitanje", message_id="<4@x>")
         self.assertIsNone(Message.objects.get(message_id="<4@x>").request)
 
+    def test_long_list_has_pages(self):
+        Message.objects.bulk_create(
+            Message(incoming=False, address="a@b.example", subject=f"Zahtev {number}", sent_at=timezone.now())
+            for number in range(12)
+        )
+        url = reverse("admin:reports_message_changelist")
+        first = self.client.get(url)
+        self.assertEqual(len(first.context["cl"].result_list), 10)
+        self.assertContains(first, "Strana 1 od 2.")
+        # The counter of chosen rows counts only this page, so the total is next to it.
+        self.assertContains(first, '<span class="action-total">(ukupno 12)</span>', html=True)
+        self.assertContains(first, '<a role="button" href="?p=2" rel="next">Sledeća ›</a>', html=True)
+        self.assertContains(first, '<span class="disabled" aria-hidden="true">‹ Prethodna</span>', html=True)
+        second = self.client.get(url, {"p": 2})
+        self.assertEqual(len(second.context["cl"].result_list), 2)
+        self.assertContains(second, '<a role="button" href="?p=1" rel="prev">‹ Prethodna</a>', html=True)
+        self.assertContains(second, "Ukupno: 12")
+        self.assertEqual(len(self.client.get(url, {"all": ""}).context["cl"].result_list), 12)
+
     def test_a_request_has_its_place_in_the_list(self):
         request = Message.objects.create(incoming=False, address="ovlascenolice@beograd.gov.rs", subject="Zahtev")
         url = reverse("admin:reports_message_change", args=[request.pk])
@@ -969,6 +1005,55 @@ class MailTests(TestCase):
         self.client.post(reply_url, {"petition": "", "request": message.pk, "is_receipt": "on", "_save": ""})
         reply.refresh_from_db()
         self.assertEqual((reply.request, reply.is_receipt), (message, True))
+
+    @patch("reports.mail.dkim.DKIM.verify", autospec=True)
+    def test_only_a_signed_email_is_shown_on_the_site_by_itself(self, verify):
+        def fake_verify(checker, idx=0, dnsfunc=None):
+            checker.verify_headerprep(idx)
+            # A signature of the other domain is broken, as if somebody changed the email.
+            return checker.domain != b"pokvareno.example"
+
+        verify.side_effect = fake_verify
+        sender = "Inspekcija <inspekcija@novisad.example>"
+        cases = [
+            ({"signed": ["novisad.example"]}, True),
+            # A parent domain or a subdomain of the sender also counts.
+            ({"signed": ["mail.novisad.example"]}, True),
+            ({"signed": ["example"], "sender": "Pisarnica <pisarnica@grad.novisad.example>"}, True),
+            # Every signature is checked, also when the first one is from a server on the way.
+            ({"signed": ["lista.example", "novisad.example"]}, True),
+            ({}, False),
+            ({"signed": ["drugi.example"]}, False),
+            ({"signed": ["pokvareno.example"], "sender": "Neko <neko@pokvareno.example>"}, False),
+            # With two From lines, the signature can be for the other one.
+            ({"signed": ["novisad.example"], "before": f"From: {sender}\n".encode(), "sender": "n@x.example"}, False),
+            ({"signed": ["prenovisad.example"]}, False),
+        ]
+        for number, (email, checked) in enumerate(cases):
+            with self.subTest(email=email):
+                self.receive(message_id=f"<{number}@example>", **{"sender": sender, **email})
+                self.assertEqual(Message.objects.get(message_id=f"<{number}@example>").sender_checked, checked)
+
+        # Without a check the email waits for a person, who can confirm it.
+        unchecked = Message.objects.get(message_id="<4@example>")
+        page = self.client.get(reverse("admin:reports_petition_change", args=[self.petition.pk]))
+        self.assertContains(page, "Pošiljalac nije proveren, pa se ovaj imejl ne vidi na sajtu", count=4)
+        changelist = self.client.get(reverse("admin:reports_message_changelist"))
+        self.assertContains(changelist, "Pošiljalac nije proveren.</strong>")
+        url = reverse("admin:reports_message_change", args=[unchecked.pk])
+        data = {"petition": self.petition.pk, "request": "", "sender_checked": "on", "_save": ""}
+        self.client.post(url, data)
+        unchecked.refresh_from_db()
+        self.assertTrue(unchecked.sender_checked)
+
+    @patch("reports.mail.find_key", side_effect=OSError("DNS"))
+    def test_email_stays_unchecked_when_the_key_cannot_be_found(self, _find_key):
+        signature = (
+            "v=1; a=rsa-sha256; c=relaxed/relaxed; d=novisad.example; s=s1; h=from:subject; "
+            "bh=47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=; b=YWJj"
+        )
+        self.receive(before=f"DKIM-Signature: {signature}\n".encode())
+        self.assertFalse(Message.objects.get().sender_checked)
 
     def test_saves_the_email_once(self):
         self.assertEqual(self.receive().status_code, 200)
@@ -1810,3 +1895,104 @@ class AddressSearchTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(set(response.json()), {"address", "municipality"})
         self.assertFalse(urlopen.called)
+
+
+class MarkReadTests(TestCase):
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_superuser("admin"))
+
+    def test_everything_or_the_chosen_rows_can_be_marked_as_read(self):
+        reports = [
+            Report.objects.create(
+                building_type="school",
+                building_name=f"Škola {number}",
+                municipality="Novi Sad",
+                address="Glavna 1",
+                issues=["cracks"],
+                description="Pukotina.",
+            )
+            for number in range(3)
+        ]
+        url = reverse("admin:reports_report_changelist")
+        self.assertContains(self.client.get(url), "Označi sve kao pročitano")
+        self.client.post(url, {"action": "mark_read", "_selected_action": [reports[0].pk]})
+        self.assertEqual(Report.objects.filter(opened_at=None).count(), 2)
+        # With the filter for what is new, the list starts over, without filters.
+        data = {"action": "mark_read", "_selected_action": [reports[1].pk]}
+        self.assertRedirects(self.client.post(f"{url}?unopened=yes&municipality=novi-sad", data), url)
+        self.assertEqual(Report.objects.filter(opened_at=None).count(), 1)
+
+        mark_all = reverse("admin:reports_report_mark_read")
+        self.assertEqual(self.client.get(mark_all).status_code, 405)
+        self.assertRedirects(self.client.post(mark_all), url)
+        self.assertFalse(Report.objects.filter(opened_at=None).exists())
+        self.assertNotContains(self.client.get(url), "Označi sve kao pročitano")
+
+        # In the messages a row is a conversation: all its received emails count as read.
+        received = Message.objects.create(incoming=True, address="a@b.example", subject="Pitanje", text="?")
+        Message.objects.create(incoming=True, address="a@b.example", subject="Re: Pitanje", text="!", request=None)
+        messages_url = reverse("admin:reports_message_changelist")
+        self.assertContains(self.client.get(messages_url), "Označi sve kao pročitano")
+        self.client.post(messages_url, {"action": "mark_read", "_selected_action": [received.pk]})
+        self.assertEqual(Message.objects.filter(opened_at=None).count(), 1)
+        self.client.post(reverse("admin:reports_message_mark_read"))
+        self.assertFalse(Message.objects.filter(opened_at=None).exists())
+
+        Notice.objects.create(source="test", text="Greška")
+        self.client.post(reverse("admin:reports_notice_mark_read"))
+        self.assertFalse(Notice.objects.filter(opened_at=None).exists())
+
+
+class NoticeTests(TestCase):
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_superuser("admin"))
+        self.url = reverse("admin:reports_notice_changelist")
+        self.logger = logging.getLogger("reports.test")
+        self.handler = NoticeHandler(level=logging.ERROR)
+        self.logger.addHandler(self.handler)
+        self.addCleanup(self.logger.removeHandler, self.handler)
+        # Only through this handler, also where the settings add one, and without the log in the output of the tests.
+        self.logger.propagate = False
+        self.addCleanup(setattr, self.logger, "propagate", True)
+
+    def test_errors_from_the_log_are_shown_under_settings(self):
+        try:
+            raise OSError("Resend ne odgovara")
+        except OSError:
+            for _ in range(2):
+                self.logger.exception("Petition %s was not sent", 3)
+        self.logger.warning("Samo upozorenje")
+        self.handler.handle(logging.makeLogRecord({"name": "django.security.DisallowedHost", "msg": "Bad host"}))
+
+        notice = Notice.objects.get()
+        self.assertEqual((notice.source, notice.count), ("reports.test", 2))
+        self.assertEqual(notice.text, "Petition 3 was not sent\nOSError: Resend ne odgovara")
+
+        menu = self.client.get(reverse("admin:index"))
+        self.assertContains(menu, "Podešavanja")
+        self.assertContains(menu, 'title="Još nije otvoreno: 1"', count=2)
+        self.assertContains(menu, reverse("admin:auth_user_changelist"))
+        self.assertContains(menu, reverse("admin:password_change"))
+
+        page = self.client.get(self.url)
+        self.assertContains(page, "Petition 3 was not sent")
+        self.assertContains(page, 'class="unopened"')
+        self.assertNotContains(self.client.get(reverse("admin:index")), "Još nije otvoreno")
+        # The same error after it was seen is new again.
+        self.logger.error("Petition %s was not sent", 3)
+        self.assertEqual(Notice.objects.count(), 2)
+        self.assertEqual(self.client.get(reverse("admin:reports_notice_add")).status_code, 403)
+
+    def test_backup_result_is_recorded(self):
+        with patch.dict("os.environ", {"SERVICE_RESULT": "success"}):
+            call_command("backup_result")
+        with patch.dict("os.environ", {"SERVICE_RESULT": "exit-code", "EXIT_STATUS": "1"}):
+            call_command("backup_result")
+
+        done, failed = Notice.objects.order_by("pk")
+        self.assertEqual(done.level, "info")
+        # Only what needs a person is new in the menu.
+        self.assertIsNotNone(done.opened_at)
+        self.assertEqual(failed.level, "error")
+        self.assertIn("nije uspela (exit-code, izlazni kod 1)", failed.text)
+        self.assertIsNone(failed.opened_at)

@@ -1,0 +1,4 @@
+{% extends "admin/actions.html" %}
+
+{# Django counts only the rows on this page, so the total of the list is next to it. Both show only once a row is chosen, see admin.css. #}
+{% block actions-counter %}{{ block.super }}{% if actions_selection_counter and cl.result_count != cl.result_list|length %}<span class="action-total">(ukupno {{ cl.result_count }})</span>{% endif %}{% endblock %}

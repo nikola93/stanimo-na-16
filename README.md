@@ -103,7 +103,7 @@ Cloudflare Email Routing receives the mail for the domain. A small [Email Worker
 2. In Cloudflare, create a worker with the code from `deploy/mail-worker.js`. In its settings, add the secret `MAIL_KEY` with the same key, and the variable `FORWARD_TO` with the mailbox, which must be a verified destination address of Email Routing.
 3. In Email Routing, change the rule of the address so that it sends to the worker.
 
-Anyone can write to the address, so the admin warns when an email does not come from an inspection that got the petition. Attachments are only downloaded, never opened in the admin.
+Anyone can write to the address, and with any address in From, so the admin warns when an email does not come from an inspection that got the petition. The page of a case shows a received email only when its sender's domain signed it (DKIM, checked with a key from DNS when it arrives) or a person ticked "Pošiljalac je proveren" in the admin. Attachments are only downloaded, never opened in the admin.
 
 ### Daily job
 
@@ -128,6 +128,8 @@ Every night, [restic](https://restic.net/) sends an encrypted copy of the databa
 
 3. Keep the client ID, the client secret and the password that it shows in a password manager. They are needed to open the copies if the server is lost.
 4. On the server, as root: `systemctl enable --now stanimo-na-16-backup.timer`, and `systemctl start stanimo-na-16-backup` for the first copy.
+
+After every run, the backup service records in the admin, under "Podešavanja" → "Obaveštenja", whether the copy was made (`manage.py backup_result`). Errors that the backend logs are listed there too, and the menu shows how many nobody has seen yet. After changing `deploy/stanimo-na-16-backup.service`, copy it to `/etc/systemd/system/` and run `systemctl daemon-reload`.
 
 To use the copies, load the settings as root first. `restic snapshots` then lists them.
 

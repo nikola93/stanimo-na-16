@@ -37,8 +37,13 @@ const requests = computed(() =>
 const opened = ref<string[]>([])
 watch(requests, (all) => (opened.value = all.length ? [String(all[0]!.petition.id)] : []))
 
+/** The day and the time in Serbia, where the letters are sent and received, also for a visitor abroad. */
 function dateTime(at: string) {
-  const time = new Intl.DateTimeFormat('sr-Latn-RS', { hour: '2-digit', minute: '2-digit' }).format(new Date(at))
+  const time = new Intl.DateTimeFormat('sr-Latn-RS', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Europe/Belgrade',
+  }).format(new Date(at))
   return `${formatDate(at.slice(0, 10))}, ${time}`
 }
 </script>

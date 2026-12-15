@@ -1,0 +1,10 @@
+{# Above a list with what nobody has opened yet, see MarkReadAdmin in reports/admin.py. #}
+{% load admin_urls %}
+{% if has_unopened %}
+<li>
+  <form method="post" action="{% url cl.opts|admin_urlname:'mark_read' %}">
+    {% csrf_token %}
+    <button type="submit" class="button secondary">Označi sve kao pročitano</button>
+  </form>
+</li>
+{% endif %}

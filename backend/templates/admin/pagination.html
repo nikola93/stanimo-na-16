@@ -1,15 +1,20 @@
-{# Django's own template, but the number is "Ukupno: 5", because Serbian needs another word for 1, 2 and 5. #}
-{% load admin_list %}
+{# Django's own template, with the previous and the next page, and "Ukupno: 5", because Serbian needs another word for 1, 2 and 5. #}
+{% load admin_list pages %}
 {% load i18n %}
 <nav class="paginator" aria-labelledby="pagination">
   <h2 id="pagination" class="visually-hidden">{% blocktranslate with name=cl.opts.verbose_name_plural %}Pagination {{ name }}{% endblocktranslate %}</h2>
   {% if pagination_required %}
   <ul>
+    {% neighbor_page cl -1 as previous %}
+    <li>{% if previous %}<a role="button" href="{{ previous }}" rel="prev">‹ Prethodna</a>{% else %}<span class="disabled" aria-hidden="true">‹ Prethodna</span>{% endif %}</li>
     {% for i in page_range %}
     <li>{% paginator_number cl i %}</li>
     {% endfor %}
+    {% neighbor_page cl 1 as next %}
+    <li>{% if next %}<a role="button" href="{{ next }}" rel="next">Sledeća ›</a>{% else %}<span class="disabled" aria-hidden="true">Sledeća ›</span>{% endif %}</li>
   </ul>
+  Strana {{ cl.page_num }} od {{ cl.paginator.num_pages }}.
   {% endif %}
   Ukupno: {{ cl.result_count }}
-  {% if show_all_url %}<a href="{{ show_all_url }}" class="showall">{% translate 'Show all' %}</a>{% endif %}
+  {% if show_all_url %}<a href="{{ show_all_url }}" class="showall">Prikaži sve</a>{% endif %}
 </nav>

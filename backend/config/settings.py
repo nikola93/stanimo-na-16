@@ -135,8 +135,12 @@ if not DEBUG:
     LOGGING = {
         "version": 1,
         "disable_existing_loggers": False,
-        "handlers": {"stderr": {"class": "logging.StreamHandler"}},
-        "root": {"handlers": ["stderr"], "level": "WARNING"},
+        "handlers": {
+            "stderr": {"class": "logging.StreamHandler"},
+            # Errors also in the admin, under "Podešavanja", see reports/notices.py.
+            "notices": {"class": "reports.notices.NoticeHandler", "level": "ERROR"},
+        },
+        "root": {"handlers": ["stderr", "notices"], "level": "WARNING"},
     }
 
 REST_FRAMEWORK = {

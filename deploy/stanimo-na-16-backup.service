@@ -15,6 +15,8 @@ RuntimeDirectoryMode=0700
 Environment=RCLONE_CONFIG=/run/stanimo-na-16-backup/rclone.conf
 ExecStartPre=+/usr/bin/install -m 600 -o stanimo -g stanimo /etc/stanimo-na-16/rclone.conf /run/stanimo-na-16-backup/rclone.conf
 ExecStart=/opt/stanimo-na-16/backup.sh
+# After every run, also a failed one: a notice in the admin, under "Podešavanja". See reports/notices.py.
+ExecStopPost=/opt/stanimo-na-16/venv/bin/python /opt/stanimo-na-16/backend/manage.py backup_result
 CacheDirectory=stanimo-na-16
 Environment=RESTIC_CACHE_DIR=/var/cache/stanimo-na-16
 MemoryMax=300M

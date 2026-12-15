@@ -7,7 +7,7 @@ from django.forms import ModelForm, Textarea
 from django.urls import reverse
 from django.utils.html import format_html
 
-from reports.admin import MunicipalityFilter
+from reports.admin import PER_PAGE, MunicipalityFilter
 from reports.images import validate_photo
 from reports.models import Petition
 
@@ -45,6 +45,7 @@ class CaseSourceInline(admin.TabularInline):
 @admin.register(Case)
 class CaseAdmin(admin.ModelAdmin):
     form = CaseForm
+    list_per_page = PER_PAGE
     list_display = ["title", "place", "municipality", "petition_count", "is_published", "updated_at"]
     list_filter = [MunicipalityFilter, "is_published"]
     show_facets = admin.ShowFacets.ALWAYS

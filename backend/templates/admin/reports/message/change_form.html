@@ -35,6 +35,10 @@
       <label>{{ form.is_receipt }} Samo potvrda prijema</label>
       <p class="help">{{ form.is_receipt.help_text }}</p>
     </div>
+    <div class="field">
+      <label>{{ form.sender_checked }} Pošiljalac je proveren</label>
+      <p class="help">{% if original.sender_checked %}Domen pošiljaoca je potpisao imejl ili je neko to već potvrdio.{% else %}Domen pošiljaoca nije potpisao imejl, a adresu pošiljaoca svako može da upiše.{% endif %} {{ form.sender_checked.help_text }}</p>
+    </div>
     <div class="submit-row">
       <button type="submit" class="button secondary" name="_save">Sačuvaj</button>
       <a href="{% url 'admin:reports_message_delete' original.pk %}" class="deletelink" role="button">Obriši poruku</a>
