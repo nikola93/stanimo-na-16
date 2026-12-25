@@ -971,6 +971,7 @@ class MailTests(TestCase):
             ("Izlazimo.\n\nOd: Mi\nNaslov: X\nMolimo.", ("Izlazimo.", "Od: Mi\nNaslov: X\nMolimo.")),
             ("Izlazimo.\r\n\r\n> Molimo.\r\n>\r\n> Hvala.\r\n", ("Izlazimo.", "> Molimo.\n>\n> Hvala.")),
             ("On Fri, Mi wrote:\n> Molimo.", ("On Fri, Mi wrote:\n> Molimo.", "")),
+            ("Hvala.\n\nпет, Ми је написао/ла:\nМолимо.", ("Hvala.", "пет, Ми је написао/ла:\nМолимо.")),
             ("> Kada?\nU petak.", ("> Kada?\nU petak.", "")),
             ("Izlazimo.", ("Izlazimo.", "")),
         ):
@@ -1189,7 +1190,14 @@ class MailTests(TestCase):
         self.assertEqual(self.client.post(url, data).status_code, 403)
 
         [sent] = mail.outbox
-        self.assertEqual((sent.to, sent.body), (["neko@drugi.example"], "Dopuna."))
+        self.assertEqual(sent.to, ["neko@drugi.example"])
+        # The email that it answers is under the text, but only in what is sent.
+        received_at = timezone.localtime(received.created_at)
+        date = f"{received_at.day}.{received_at.month}.{received_at.year}. u {received_at:%H:%M}"
+        quotation = f"Dana {date}, Neko <neko@drugi.example> je napisao/la:\n> <b>Dopunite</b>"
+        self.assertEqual(sent.body, f"Dopuna.\n\n{quotation}")
+        answer.refresh_from_db()
+        self.assertEqual(answer.text, "Dopuna.")
         self.assertEqual(sent.extra_headers["In-Reply-To"], "<1@novisad.example>")
         self.assertContains(self.client.get(url), "Dopuna.")
 
@@ -1357,6 +1365,26 @@ class MailTests(TestCase):
         response = self.client.get(page)
         self.assertContains(response, "Otvori nacrt")
         self.assertNotContains(response, f'action="{url}"')
+
+    def test_quotes_all_of_the_answered_email(self):
+        received = Message.objects.create(
+            incoming=True, address="a@b.example", subject="Re", text="U prilogu.\n\nOd: Mi\n> Molimo."
+        )
+        draft = make_answer(received, "Hvala.")
+        heading, *lines = draft.quotation.split("\n")
+        self.assertTrue(heading.endswith(", a@b.example je napisao/la:"))
+        self.assertEqual(lines, ["> U prilogu.", ">", "> Od: Mi", "> > Molimo."])
+        self.assertContains(
+            self.client.get(reverse("admin:reports_message_change", args=[draft.pk])), 'class="quotation"'
+        )
+        # A reply to it that repeats both is folded from our quotation on.
+        reply = Message(incoming=True, text=f"Važi.\n\n{draft.quotation}")
+        self.assertEqual(reply.parts, ("Važi.", draft.quotation))
+
+        # Nothing to repeat: an email with only attachments, or one that answers nobody.
+        received.text = ""
+        self.assertEqual(Message(answers=received).quotation, "")
+        self.assertEqual(Message().quotation, "")
 
     def test_only_the_emails_about_a_petition_are_said_to_be_public(self):
         sent = {"incoming": False, "address": "a@b.example", "subject": "Naslov", "sent_at": timezone.now()}

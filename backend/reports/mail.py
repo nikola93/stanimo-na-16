@@ -358,7 +358,8 @@ def send_answer(message, user):
         headers |= {"In-Reply-To": message.answers.message_id, "References": message.answers.message_id}
     EmailMessage(
         subject=message.subject,
-        body=message.text,
+        # So that whoever the email is forwarded to can see what it answers.
+        body="\n\n".join(filter(None, [message.text, message.quotation])),
         from_email=settings.PETITION_SENDER,
         to=[message.address],
         headers=headers,

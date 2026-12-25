@@ -14,7 +14,7 @@ from django.utils.formats import date_format
 from django.utils.functional import cached_property
 
 from .municipalities import MUNICIPALITIES
-from .quotes import split_quote
+from .quotes import quote, split_quote
 
 # The job in the cloud usually needs a few minutes.
 ANSWER_WAIT = timedelta(minutes=15)
@@ -347,6 +347,15 @@ class Message(models.Model):
     def parts(self):
         """The text of the email itself, and the earlier emails that it repeats, which the admin folds."""
         return split_quote(self.text) if self.incoming else (self.text, "")
+
+    @property
+    def quotation(self):
+        """The email that this one answers, with all that it repeats. It is sent under our text, which is without it."""
+        answered = self.answers
+        if not answered or not answered.text:
+            return ""
+        sender = f"{answered.name} <{answered.address}>" if answered.name else answered.address
+        return quote(answered.text, sender, timezone.localtime(answered.created_at))
 
     @property
     def is_request(self):

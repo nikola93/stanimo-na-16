@@ -1200,6 +1200,20 @@ tfoot td {
   margin: 16px 0;
 }
 
+/* What is sent under the text of an answer. */
+.petition .quotation {
+  margin: 0 0 24px;
+}
+
+.petition .quotation summary {
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.petition .quotation .letter {
+  margin-top: 12px;
+}
+
 /* The buttons for one more answer, when our email is the open one. */
 .conversation .answer-to {
   margin-top: 24px;

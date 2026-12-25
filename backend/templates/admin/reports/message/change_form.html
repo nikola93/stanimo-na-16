@@ -82,6 +82,12 @@
       {{ form.text.errors }}
       <textarea name="text" id="id_text" rows="14" required{% if original.answers.is_answer_awaited %} placeholder="Ovde će se pojaviti odgovor koji piše Claude."{% endif %}>{{ form.text.value|default:"" }}</textarea>
     </div>
+    {% if original.quotation %}
+    <details class="quotation">
+      <summary>Ispod teksta se sam dodaje citat primljene poruke</summary>
+      <div class="letter">{{ original.quotation }}</div>
+    </details>
+    {% endif %}
     {# Shown by message.js while there is no text. #}
     <div id="empty-answer" role="status" hidden{% if original.answers.is_answer_awaited %} data-awaited{% endif %}>
       {% if original.answers.is_answer_awaited %}
