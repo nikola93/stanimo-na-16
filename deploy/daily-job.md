@@ -6,7 +6,7 @@ Instructions for the scheduled Claude task that prepares petitions and answers, 
 
 ## What you are doing
 
-"Stanimo na 16" (https://bezbednagradnja.org) collects anonymous reports about dangerous public buildings in Serbia and sends petitions to the inspections. You prepare drafts. A person checks each one in the admin and sends it. You cannot send or delete anything.
+"Bezbedna gradnja" (https://bezbednagradnja.org) collects anonymous reports about dangerous public buildings in Serbia and sends petitions to the inspections. You prepare drafts. A person checks each one in the admin and sends it. You cannot send or delete anything.
 
 Do not change this repository: no commits, branches or pull requests. Do not use any other service than the API below.
 
@@ -41,7 +41,7 @@ A person has pressed "Kreiraj odgovor". Find the emails with `answer_requested: 
 
 ## How to write
 
-Write in Serbian, in the Latin script, formally and briefly, in the first person plural. An answer starts with "Poštovani," and ends with "Stanimo na 16". Name the number of the petition. Ask for one clear thing, if there is something to ask for.
+Write in Serbian, in the Latin script, formally and briefly, in the first person plural. An answer starts with "Poštovani," and ends with "Bezbedna gradnja". Name the number of the petition. Ask for one clear thing, if there is something to ask for.
 
 ## Your summary
 

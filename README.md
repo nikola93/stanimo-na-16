@@ -38,7 +38,11 @@ Run the backend tests:
 docker compose -f docker-compose.dev.yml exec backend python manage.py test
 ```
 
+The tests ignore the keys and addresses in `.docker.env` (`backend/config/test_runner.py`), so they give the same result everywhere. A test that needs a key sets it with `override_settings`.
+
 `npm run build` in `frontend/` type-checks the frontend and builds it to `frontend/dist/`.
+
+GitHub runs both for every push and pull request (`.github/workflows/tests.yml`), and also checks that every change of a model has its migration and that the static files can be collected.
 
 ## Preview on GitHub Pages
 
@@ -68,7 +72,7 @@ The site gets its own system user, `stanimo`, so other sites on the server canno
 
    Fill in `backend.env`, get a certificate with `certbot certonly --nginx --deploy-hook "systemctl reload nginx" -d bezbednagradnja.org -d www.bezbednagradnja.org`, and link the nginx site in `sites-enabled`.
 
-3. For the first and every later deployment:
+3. For the first deployment, and by hand for a later one:
 
    ```bash
    rsync -a --delete --exclude .env --exclude media backend/ /opt/stanimo-na-16/backend/
@@ -83,6 +87,21 @@ The site gets its own system user, `stanimo`, so other sites on the server canno
    ```
 
 4. Create an admin account with `runuser -u stanimo -- ../venv/bin/python manage.py createsuperuser`, and add the first cases with `runuser -u stanimo -- ../venv/bin/python manage.py add_first_cases`.
+
+### Every later deployment
+
+`deploy/deploy.sh` does step 3 from a computer that reaches the server with ssh, after the change is committed and pushed. It builds the frontend, copies the backend, the frontend and `deploy/` to the server, installs new packages, migrates, collects the static files, installs changed systemd units, restarts the backend, and checks the live site. `deploy/nginx.conf` is only compared, and installed with `--nginx`; if `nginx -t` fails, the previous one is put back.
+
+The backend and `deploy/` are taken from the last commit, never from uncommitted changes or local files such as `backend/media`. They are unpacked in a temporary folder on the server and copied by the server's rsync, by content and with modes the site's user can read, so the rsync of macOS does not matter. The server keeps the deployed commit in `/opt/stanimo-na-16/REVISION`.
+
+```bash
+deploy/deploy.sh --dry-run   # changes nothing on the site, shows what would change
+deploy/deploy.sh
+```
+
+The ssh host is `orasac`, or `DEPLOY_HOST`. It needs root, or sudo without a password. The satellite view needs `VITE_SATELLITE_TILES` in `frontend/.env.production.local`, see "Satellite images".
+
+collectstatic adds a hash of the content to the name of every static file of the admin, such as `admin.9fbb51bb2a44.css`. A changed file gets a new address, so Cloudflare never serves an old copy and nothing has to be purged there.
 
 ### Sending petitions
 
@@ -103,7 +122,7 @@ Cloudflare Email Routing receives the mail for the domain. A small [Email Worker
 2. In Cloudflare, create a worker with the code from `deploy/mail-worker.js`. In its settings, add the secret `MAIL_KEY` with the same key, and the variable `FORWARD_TO` with the mailbox, which must be a verified destination address of Email Routing.
 3. In Email Routing, change the rule of the address so that it sends to the worker.
 
-Anyone can write to the address, and with any address in From, so the admin warns when an email does not come from an inspection that got the petition. The page of a case shows a received email only when its sender's domain signed it (DKIM, checked with a key from DNS when it arrives) or a person ticked "Pošiljalac je proveren" in the admin. Attachments are only downloaded, never opened in the admin.
+Anyone can write to the address, and with any address in From, so the admin warns when an email does not come from an inspection that got the petition. The page of a case shows a received email only when its sender's domain signed it, together with the From line and the whole text (DKIM, checked with a key from DNS when it arrives), or a person ticked "Pošiljalac je proveren" in the admin. Attachments are only downloaded, never opened in the admin.
 
 ### Daily job
 

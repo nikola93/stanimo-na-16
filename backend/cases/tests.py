@@ -288,7 +288,7 @@ class PublicTextTests(SimpleTestCase):
         )
 
     def test_keeps_web_addresses_as_they_are(self):
-        link = "https://x.com/djajiczoran/status/2131540794548830390"
+        link = "https://primer.rs/vesti/2131540794548830390"
         self.assertEqual(
             public_text(f"Izvor: {link}\nJMBG 0101990800001, telefon 064 123 4567, www.primer.rs/0641234567."),
             f"Izvor: {link}\nJMBG [broj uklonjen], telefon [telefon uklonjen], www.primer.rs/0641234567.",
@@ -304,6 +304,32 @@ class PublicTextTests(SimpleTestCase):
             "REPUBLIKA SRBIJA\nGRADSKA UPRAVA GRADA BEOGRADA\nPredmet: OŠ VUK KARADŽIĆ, ULICA NIKOLE PAŠIĆA\n"
             "Izlazak na teren je zakazan.\n\nGRAĐEVINSKI INSPEKTOR\n[ime uklonjeno]\nНАЧЕЛНИК\n[ime uklonjeno]\n"
             "Inženjer [ime uklonjeno] je bio prisutan, a [ime uklonjeno] je potpisao zapisnik.",
+        )
+
+    def test_removes_links_to_social_networks(self):
+        self.assertEqual(
+            public_text(
+                "Izvor: https://x.com/marko_primer/status/123?s=20, i (www.facebook.com/marko.primer).\n"
+                "Takođe https://www.netflix.com/a i https://primer.rs/x.com-vest"
+            ),
+            "Izvor: [link uklonjen], i ([link uklonjen]).\n"
+            "Takođe https://www.netflix.com/a i https://primer.rs/x.com-vest",
+        )
+
+    def test_removes_whole_names_from_a_table(self):
+        self.assertEqual(
+            public_text(
+                "Марко Петић Коларов\tГрађевински инспектор\nРадоица Петровић\tИнспектор\n"
+                "Petrović Marko\tNačelnik\nМарко Петић\tГрађевински инспектор"
+            ),
+            "[ime uklonjeno] Грађевински инспектор\n[ime uklonjeno] Инспектор\n"
+            "[ime uklonjeno] Načelnik\n[ime uklonjeno] Грађевински инспектор",
+        )
+
+    def test_keeps_a_case_number_that_looks_like_a_phone_number(self):
+        self.assertEqual(
+            public_text("Broj: XIV-012-345/26, telefon 021/123-4567, tel. 064-123-4567"),
+            "Broj: XIV-012-345/26, telefon [telefon uklonjen], tel. [telefon uklonjen]",
         )
 
     def test_signature_after_sa_postovanjem_is_removed(self):

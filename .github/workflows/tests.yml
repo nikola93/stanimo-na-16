@@ -1,0 +1,82 @@
+# Checks every push and pull request: the backend tests, the migrations and the static files, and that the
+# frontend type-checks and builds. The tests ignore the keys of a local .env, see backend/config/test_runner.py.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        # The same as on the server.
+        image: postgres:17
+        env:
+          POSTGRES_USER: stanimo
+          POSTGRES_PASSWORD: only-for-tests
+          POSTGRES_DB: stanimo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U stanimo -d stanimo"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      SECRET_KEY: only-for-tests
+      DATABASE_URL: postgres://stanimo:only-for-tests@localhost:5432/stanimo
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          # Debian 13 on the server.
+          python-version: "3.13"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Every change of a model has its migration
+        run: python manage.py makemigrations --check --dry-run
+
+      # The server adds a hash to the name of every static file, see STORAGES in settings.py. This fails when a
+      # CSS file points to a file that is not there, which would otherwise only show during a deployment.
+      - name: Static files can be collected
+        run: python manage.py collectstatic --noinput --verbosity 0
+        env:
+          STATIC_ROOT: ${{ runner.temp }}/static
+
+      - run: python manage.py test
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      # Type-checks with vue-tsc, then builds.
+      - run: npm run build

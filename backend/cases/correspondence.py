@@ -3,7 +3,7 @@
 Everything is published by itself, so personal data is removed by itself too: email addresses, phone numbers,
 long numbers such as a personal identification number, personal names, signatures and the earlier emails that a
 reply quotes. Names in quotation marks stay, because buildings and schools are often named after people. Web
-addresses stay too, so that the links to sources work.
+addresses stay too, so that the links to sources work, but not those to social networks, which name their author.
 Photos and attachments are never shown. A person can still hide a text in the admin, see publish_view() in
 reports/admin.py.
 """
@@ -22,8 +22,8 @@ from .names import HONORIFICS, NAME_FORMS, PLACE_WORDS, TITLES
 ANSWER_DEADLINE = timedelta(days=30)
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
-# Serbian numbers start with +381 or 0. Dates and case numbers such as 351-12/2026 do not.
-PHONE = re.compile(r"(\+\s?381|\b0)[\d\s/().-]{6,}\d")
+# Serbian numbers start with +381 or 0. Dates and case numbers such as 351-12/2026 or XIV-012-345/26 do not.
+PHONE = re.compile(r"(\+\s?381|(?<![A-ZА-Я]-)\b0)[\d\s/().-]{6,}\d")
 # Long numbers, such as a personal identification number.
 LONG_NUMBER = re.compile(r"\b\d{9,}\b")
 # Where an email client starts to quote the earlier emails.
@@ -51,6 +51,12 @@ QUOTED = r"„[^“”\n]*[“”]|\"[^\"\n]*\"|“[^”\n]*”|»[^«\n]*«"
 # Web addresses. A long number in a link is not a personal one, and the link is dead without it.
 URL = r"(?:https?://|www\.)\S+"
 LINKS = re.compile(URL)
+# A link to a post usually has the username of its author, which is often a personal name.
+SOCIAL_LINK = re.compile(
+    r"(?:https?://)?\b(?:[\w-]+\.)*(?:(?:x|twitter|facebook|fb|instagram|threads|linkedin|tiktok)\.(?:com|net)|t\.me)"
+    r"/[^\s<>\"“”]*[^\s<>\"“”.,;:!?)\]]",
+    re.IGNORECASE,
+)
 KEPT = re.compile(f"{URL}|{QUOTED}")
 # The endings of a surname in other cases: Kovač, Kovača, Kovaču; Drljo, Drlje, Drlji.
 CASE_ENDINGS = "(a|e|i|o|u|om|em|а|е|и|о|у|ом|ем)?"
@@ -67,8 +73,16 @@ def outside(pattern, change, text):
     return "".join([*result, change(text[end:])])
 
 
+def without_j(word):
+    """Radojica is also written Radoica."""
+    return re.sub(r"(?<=[aeiouаеиоу])[jј](?=[aeiouаеиоу])", "", word.lower())
+
+
+PLAIN_FORMS = {without_j(name) for name in NAME_FORMS}
+
+
 def is_first_name(word):
-    return word in NAME_FORMS
+    return word in NAME_FORMS or (word[:1].isupper() and without_j(word) in PLAIN_FORMS)
 
 
 def is_place(match, tokens):
@@ -92,13 +106,27 @@ def remove_names(text, surnames):
 
     def words(match):
         tokens = match.group(0).split()
+        # Whether a word is the last one in a cell of a table, or on its line.
+        gaps = re.findall(r"[ \t]+", match.group(0))
+        at_end = bool(re.match(r"[ \t]*([\n\t,;]|$)", match.string[match.end() :]))
+        ends = [*("\t" in gap for gap in gaps), at_end]
         # The checks see "MARKO" as "Marko". The text keeps the words as they were written.
         titled = [token.capitalize() if token.isupper() else token for token in tokens]
         # A first name alone can be an ordinary word, such as Nada or Vera, so it needs a surname after it.
         names = [bool(SURNAME.fullmatch(token)) for token in titled]
         for index in range(len(titled) - 1):
-            if is_first_name(titled[index]):
+            # In "Petrović Marko Načelnik" the surname is already there, so the next word is not one.
+            surname_first = index and names[index - 1] and not (index > 1 and is_first_name(titled[index - 2]))
+            if is_first_name(titled[index]) and not surname_first:
                 names[index] = names[index + 1] = True
+            elif names[index] and is_first_name(titled[index + 1]):
+                # The surname first: Petrović Marko.
+                names[index + 1] = True
+        # A second surname of any form, when nothing else follows it: Marko Petrović Kolarov.
+        for index in range(2, len(titled)):
+            second = SURNAME.fullmatch(titled[index - 1]) and is_first_name(titled[index - 2])
+            if second and ends[index] and not ends[index - 1]:
+                names[index] = True
         # The word before each place also says what is there: "inženjer" before the run, or "Inženjer" in it.
         before = re.search(r"([\w.]+)[ \t]+$", match.string[: match.start()])
         for index, word in enumerate([before and before.group(1), *tokens]):
@@ -130,12 +158,13 @@ def later_mentions(surnames):
 
 
 def remove_private(text):
-    """Without the personal data. Web addresses stay as they are, and names in quotation marks too."""
+    """Without the personal data. Other web addresses stay as they are, and names in quotation marks too."""
 
     def numbers(part):
         return PHONE.sub("[telefon uklonjen]", LONG_NUMBER.sub("[broj uklonjen]", part))
 
     surnames = set()
+    text = SOCIAL_LINK.sub("[link uklonjen]", text)
     text = outside(LINKS, numbers, EMAIL.sub("[adresa uklonjena]", text))
     text = outside(KEPT, lambda part: remove_names(part, surnames), text)
     if surnames:

@@ -167,11 +167,15 @@ def find_petition(subject, text, address):
 REPLY_PREFIX = re.compile(r"^\s*((re|aw|fw|fwd|odg|odgovor|одг|одговор)\s*:\s*)+", re.IGNORECASE)
 
 
+# A subject that is found inside a longer one must not be a word or two, such as "Zahtev".
+MIN_SUBJECT = 15
+
+
 def bare_subject(subject):
     return " ".join(REPLY_PREFIX.sub("", subject).split()).casefold()
 
 
-def find_request(email, subject):
+def find_request(email, subject, address):
     """Our sent message without a petition that an email answers: by the headers of the email, or by its subject."""
     sent = Message.objects.filter(incoming=False, sent_at__isnull=False, petition=None, letter_of=None)
     ids = f"{header(email, 'In-Reply-To')} {header(email, 'References')}".split()
@@ -180,17 +184,23 @@ def find_request(email, subject):
             return earlier.request
         if earlier.is_request:
             return earlier
-    # Many offices answer from another address and without these headers, but keep the subject.
+    # Many offices answer from another address and without these headers, but keep the subject, sometimes with a
+    # word or a number of their own added to it.
     bare = bare_subject(subject)
-    if bare:
-        requests = [
-            request
-            for request in sent.filter(answers=None, request=None).only("pk", "subject")
-            if bare_subject(request.subject) == bare
-        ]
+    if not bare:
+        return None
+    requests = [(request, bare_subject(request.subject)) for request in sent.filter(answers=None, request=None)]
+    same = [request for request, ours in requests if ours == bare]
+    within = [request for request, ours in requests if len(ours) >= MIN_SUBJECT and ours in bare]
+    for found in (same, within):
+        # Requests with the same subject that went to several offices: the one that went to the sender.
+        if len(found) > 1:
+            found = [request for request in found if request.address == address]
         # With more than one, a person decides.
-        if len(requests) == 1:
-            return requests[0]
+        if len(found) == 1:
+            return found[0]
+        if found:
+            return None
     return None
 
 
@@ -202,6 +212,15 @@ def find_key(name, timeout=5):
 def is_same_domain(signer, domain):
     """Whether one of them is the other or under it: beograd.gov.rs signs for inspekcija.beograd.gov.rs."""
     return signer == domain or domain.endswith(f".{signer}") or signer.endswith(f".{domain}")
+
+
+def signs_everything(checker):
+    """Whether the signature that was just checked covers the From line and the whole text (RFC 6376, 6.1.1 and 8.2).
+
+    Without From in it, the line that names the sender could be another one. With l=, it covers only the beginning
+    of the text, and anyone could add more after it.
+    """
+    return b"from" in checker.include_headers and b"l" not in checker.signature_fields
 
 
 def signed_by_sender(raw, address):
@@ -225,7 +244,11 @@ def signed_by_sender(raw, address):
     for index in range(min(count, MAX_SIGNATURES)):
         try:
             # Another server on the way, such as a mailing list, can also sign, so its domain must be the sender's.
-            if checker.verify(idx=index, dnsfunc=find_key) and is_same_domain(checker.domain.decode().lower(), domain):
+            if (
+                checker.verify(idx=index, dnsfunc=find_key)
+                and signs_everything(checker)
+                and is_same_domain(checker.domain.decode().lower(), domain)
+            ):
                 return True
         except Exception:  # A broken signature, or DNS does not answer. Then a person decides.
             logger.info("A DKIM signature could not be checked", exc_info=True)
@@ -248,7 +271,7 @@ def receive(raw):
         message = Message.objects.create(
             incoming=True,
             petition=petition,
-            request=None if petition else find_request(email, subject),
+            request=None if petition else find_request(email, subject, address),
             address=address,
             name=clean(name, 200),
             subject=subject,

@@ -75,12 +75,12 @@ def describe_reports(reports):
         )
         return (
             f"Predstavku podnosim na osnovu anonimne prijave {first.reference}, koju je "
-            f"{format_date(timezone.localtime(first.created_at))} primio sajt „Stanimo na 16“. {noticed}:\n\n"
+            f"{format_date(timezone.localtime(first.created_at))} primio sajt {settings.SITE_DOMAIN}. {noticed}:\n\n"
             f"{describe_findings(first)}"
         )
 
     parts = [
-        "Predstavku podnosim na osnovu više anonimnih prijava koje je primio sajt „Stanimo na 16“ "
+        f"Predstavku podnosim na osnovu više anonimnih prijava koje je primio sajt {settings.SITE_DOMAIN} "
         f"(ukupno {len(reports)}). U njima je navedeno sledeće:"
     ]
     for number, report in enumerate(reports, 1):

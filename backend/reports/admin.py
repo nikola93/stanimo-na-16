@@ -55,8 +55,8 @@ logger = logging.getLogger(__name__)
 # Rows on one page of a list. A longer page is hard to scan.
 PER_PAGE = 10
 
-admin.site.site_header = "Stanimo na 16"
-admin.site.site_title = "Stanimo na 16"
+admin.site.site_header = settings.SITE_NAME
+admin.site.site_title = settings.SITE_NAME
 admin.site.index_title = "Administracija"
 admin.site.site_url = settings.SITE_URL
 # The list of reports needs the width more than the menu does.

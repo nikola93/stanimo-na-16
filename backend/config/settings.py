@@ -14,6 +14,9 @@ ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 # Public site, linked from the admin.
 SITE_URL = env("SITE_URL", default="/")
+# How the site is named to the inspections, in the petitions and as the sender, and in the admin.
+SITE_NAME = env("SITE_NAME", default="Bezbedna gradnja")
+SITE_DOMAIN = env("SITE_DOMAIN", default="bezbednagradnja.org")
 
 # Address search for the map, see reports/geocoding.py. The user agent must name the application.
 GEOCODER_URL = env("GEOCODER_URL", default="https://nominatim.openstreetmap.org/search")
@@ -32,7 +35,7 @@ MAIL_KEY = env("MAIL_KEY", default="")
 # Petitions are sent from the admin through Resend, see reports/petition.py. The domain of the sender
 # must be verified there. Its address must also receive mail, because the inspections reply to it.
 RESEND_API_KEY = env("RESEND_API_KEY", default="")
-PETITION_SENDER = env("PETITION_SENDER", default="Stanimo na 16 <predstavke@bezbednagradnja.org>")
+PETITION_SENDER = env("PETITION_SENDER", default=f"{SITE_NAME} <predstavke@{SITE_DOMAIN}>")
 RESEND_MAILER = {
     "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
     "OPTIONS": {
@@ -80,6 +83,8 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = "config.urls"
+# The tests ignore the keys in .env, see config/test_runner.py.
+TEST_RUNNER = "config.test_runner.TestRunner"
 WSGI_APPLICATION = "config.wsgi.application"
 
 TEMPLATES = [
@@ -120,6 +125,12 @@ STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 # Where collectstatic puts the admin's CSS and JavaScript for the web server.
 STATIC_ROOT = env("STATIC_ROOT", default=None)
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    # collectstatic adds a hash of the content to every name, such as admin.9fbb51bb2a44.css, so a changed file
+    # gets a new address and Cloudflare never serves an old copy. With DEBUG, the names stay as they are.
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.ManifestStaticFilesStorage"},
+}
 
 # Photos in reports are evidence and may show people, so there is deliberately no
 # MEDIA_URL. They can only be opened through the admin. Photos of cases are public,

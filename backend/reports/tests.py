@@ -330,9 +330,12 @@ class ReportApiTests(TestCase):
             "Mesto u objektu: Prvi sprat",
             self.data["description"],
             "[ime i prezime ili naziv podnosioca]",
+            "primio sajt bezbednagradnja.org.",
         ):
             with self.subTest(expected):
                 self.assertIn(expected, petition.text)
+        # The project had another name before the site; the inspections only know the site.
+        self.assertNotIn("Stanimo", petition.text)
         self.assertEqual(petition.inspections, ["municipal"])
         self.assertEqual(petition.photos.count(), 1)
 
@@ -862,9 +865,12 @@ class MailTests(TestCase):
         self, key="mail-key", sender="Inspekcija <inspekcija@novisad.example>", attach=(), html="", signed=(), **headers
     ):
         email = EmailMessage()
-        # Only the domains and whether a signature is good are faked, see fake_verify().
-        for domain in signed:
-            email["DKIM-Signature"] = f"v=1; a=rsa-sha256; d={domain}; s=s1; h=from:subject; bh=YWJj; b=YWJj"
+        # Only the domains and whether a signature is good are faked, see fake_verify(). A signature is its domain,
+        # or its tags, such as {"d": "novisad.example", "h": "subject"}.
+        for signature in signed:
+            tags = {"h": "from:subject"} | (signature if isinstance(signature, dict) else {"d": signature})
+            fields = "".join(f"{name}={value}; " for name, value in tags.items())
+            email["DKIM-Signature"] = f"v=1; a=rsa-sha256; s=s1; {fields}bh=YWJj; b=YWJj"
         email["From"] = sender
         email["Subject"] = headers.pop("subject", "Re: Predstavka")
         email["Message-ID"] = headers.pop("message_id", "<1@novisad.example>")
@@ -940,6 +946,25 @@ class MailTests(TestCase):
         # Other emails without a petition and with another subject stay alone.
         self.receive(sender="Neko <neko@drugi.example>", subject="Pitanje", message_id="<4@x>")
         self.assertIsNone(Message.objects.get(message_id="<4@x>").request)
+
+    def test_a_reply_finds_its_request_by_a_longer_subject_and_by_the_office(self):
+        # The same request to two offices, sent before our messages kept their Message-ID.
+        subject = "Zahtev za slobodan pristup informacijama"
+        to_belgrade, to_novi_sad = (
+            Message.objects.create(incoming=False, address=address, subject=subject, sent_at=timezone.now())
+            for address in ("pisarnica@beograd.example", "info@novisad.example")
+        )
+        self.receive(sender="Uprava <info@novisad.example>", subject=f"X{subject} 12/2026", message_id="<n@x>")
+        self.assertEqual(Message.objects.get(message_id="<n@x>").request, to_novi_sad)
+        self.receive(sender="Servis <servis@beograd.example>", subject=f"Re: {subject}", message_id="<b@x>")
+        # Neither went to that address, so a person decides.
+        self.assertIsNone(Message.objects.get(message_id="<b@x>").request)
+        self.receive(sender="Pisarnica <pisarnica@beograd.example>", subject=f"RE: {subject}", message_id="<p@x>")
+        self.assertEqual(Message.objects.get(message_id="<p@x>").request, to_belgrade)
+        # A short subject of ours is not found inside another one.
+        Message.objects.create(incoming=False, address="a@c.example", subject="Zahtev", sent_at=timezone.now())
+        self.receive(sender="A <a@c.example>", subject="Zahtev za sastanak", message_id="<s@x>")
+        self.assertIsNone(Message.objects.get(message_id="<s@x>").request)
 
     def test_long_list_has_pages(self):
         Message.objects.bulk_create(
@@ -1028,6 +1053,9 @@ class MailTests(TestCase):
             # With two From lines, the signature can be for the other one.
             ({"signed": ["novisad.example"], "before": f"From: {sender}\n".encode(), "sender": "n@x.example"}, False),
             ({"signed": ["prenovisad.example"]}, False),
+            # The signature must cover the From line, and the whole text: after l= characters anything can be added.
+            ({"signed": [{"d": "novisad.example", "h": "subject:date"}]}, False),
+            ({"signed": [{"d": "novisad.example", "l": "10"}]}, False),
         ]
         for number, (email, checked) in enumerate(cases):
             with self.subTest(email=email):
@@ -1037,7 +1065,7 @@ class MailTests(TestCase):
         # Without a check the email waits for a person, who can confirm it.
         unchecked = Message.objects.get(message_id="<4@example>")
         page = self.client.get(reverse("admin:reports_petition_change", args=[self.petition.pk]))
-        self.assertContains(page, "Pošiljalac nije proveren, pa se ovaj imejl ne vidi na sajtu", count=4)
+        self.assertContains(page, "Pošiljalac nije proveren, pa se ovaj imejl ne vidi na sajtu", count=6)
         changelist = self.client.get(reverse("admin:reports_message_changelist"))
         self.assertContains(changelist, "Pošiljalac nije proveren.</strong>")
         url = reverse("admin:reports_message_change", args=[unchecked.pk])
@@ -1121,6 +1149,7 @@ class MailTests(TestCase):
         self.assertTrue(response["Content-Disposition"].startswith("attachment"))
         self.assertEqual(self.client.get(url).status_code, 302)
 
+    @override_settings(RESEND_API_KEY="test")
     def test_is_shown_with_the_petition_and_answered(self):
         self.receive(
             text="<b>Dopunite</b>", sender="Neko <neko@drugi.example>", subject=f"(predstavka {self.petition.pk})"

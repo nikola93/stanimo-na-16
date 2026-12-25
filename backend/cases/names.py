@@ -10,7 +10,7 @@ Kosta Lazar Lela Lidija Ljiljana Ljubica Ljubiša Ljubomir Ljubinka Luka Maja Ma
 Mila Milan Milana Milanka Mile Milena Milenko Mileta Milica Milija Milivoje Miljan Miljana Milka Milo Miloš Milorad
 Milosav Milovan Milutin Mira Mirjana Mirko Miroslav Miroslava Mirela Mladen Momčilo Momir Nada Nadežda Natalija Nataša
 Nebojša Nedeljko Nemanja Nenad Nevena Nikola Nikolina Nina Novak Obrad Olga Olivera Ognjen Pavle Petar Predrag Radan
-Radenko Radica Radiša Radmila Radomir Radosav Radoslav Radovan Ranko Ratko Rade Ružica Sanja Sara Saša Simo Simona Siniša
+Radenko Radica Radiša Radmila Radojica Radomir Radosav Radoslav Radovan Ranko Ratko Rade Ružica Sanja Sara Saša Simo Simona Siniša
 Slađana Slavica Slaviša Slavko Slobodan Slobodanka Smiljana Snežana Sofija Sonja Srđan Srećko Stana Stanislav Stanka
 Stefan Stevan Stojan Strahinja Svetlana Svetozar Tamara Tanja Tatjana Teodora Tihomir Tijana Tomislav Uroš Valentina
 Vanja Vasilije Veljko Vera Verica Vesna Veselin Vladan Vladana Vladimir Vladislav Vlado Vojislav Vojin Vuk Vukašin

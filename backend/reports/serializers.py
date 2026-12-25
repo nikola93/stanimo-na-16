@@ -2,7 +2,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 
-from .images import MAX_PHOTO_MB, anonymize_photo, taken_on, validate_photo
+from .images import anonymize_photo, taken_on, validate_photo
 from .models import Issue, Report, ReportPhoto, municipality_choices
 
 MAX_PHOTOS = 5
