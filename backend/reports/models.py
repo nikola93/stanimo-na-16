@@ -11,8 +11,10 @@ from django.db.models.signals import post_delete
 from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.formats import date_format
+from django.utils.functional import cached_property
 
 from .municipalities import MUNICIPALITIES
+from .quotes import split_quote
 
 # The job in the cloud usually needs a few minutes.
 ANSWER_WAIT = timedelta(minutes=15)
@@ -328,6 +330,11 @@ class Message(models.Model):
         """Whether the assistant is still writing. After a while a person can ask again."""
         requested = self.answer_requested_at
         return bool(requested) and timezone.now() - requested < ANSWER_WAIT and not self.has_answer
+
+    @cached_property
+    def parts(self):
+        """The text of the email itself, and the earlier emails that it repeats, which the admin folds."""
+        return split_quote(self.text) if self.incoming else (self.text, "")
 
     @property
     def is_request(self):

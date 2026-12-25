@@ -1200,6 +1200,18 @@ tfoot td {
   margin: 16px 0;
 }
 
+/* The earlier emails that a reply repeats. */
+.conversation .quoted {
+  margin: 16px 0;
+  border-bottom: 0;
+}
+
+.conversation .quoted summary {
+  display: list-item;
+  padding: 4px 0;
+  color: var(--ink-soft);
+}
+
 /* Whether the text is shown on the public page of the case. */
 .conversation .publish {
   display: flex;

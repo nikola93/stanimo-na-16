@@ -14,6 +14,7 @@ from datetime import timedelta
 from django.utils import timezone
 
 from reports.petition import chosen_inspections, whole_letter
+from reports.quotes import QUOTE_START
 
 from .names import HONORIFICS, NAME_FORMS, PLACE_WORDS, TITLES
 
@@ -26,13 +27,6 @@ EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 PHONE = re.compile(r"(\+\s?381|(?<![A-ZА-Я]-)\b0)[\d\s/().-]{6,}\d")
 # Long numbers, such as a personal identification number.
 LONG_NUMBER = re.compile(r"\b\d{9,}\b")
-# Where an email client starts to quote the earlier emails.
-QUOTE_START = re.compile(
-    r"^\s*(-{2,}\s*(Original Message|Prosleđena poruka|Forwarded message)"
-    r"|On .+ wrote:|.+ (je )?napisa(o|la)( je)?:|.+ је написа(о|ла):"
-    r"|From: |Od: |Од: )",
-    re.IGNORECASE,
-)
 # The greeting before a signature. What follows it is the signature.
 CLOSING = re.compile(
     r"^\s*(sa? poštovanjem|srdačan pozdrav|srdačno|pozdrav|lep pozdrav|hvala|"

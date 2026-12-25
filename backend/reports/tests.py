@@ -966,6 +966,21 @@ class MailTests(TestCase):
         self.receive(sender="A <a@c.example>", subject="Zahtev za sastanak", message_id="<s@x>")
         self.assertIsNone(Message.objects.get(message_id="<s@x>").request)
 
+    def test_folds_the_earlier_emails_that_a_reply_repeats(self):
+        for text, parts in (
+            ("Izlazimo.\n\nOd: Mi\nNaslov: X\nMolimo.", ("Izlazimo.", "Od: Mi\nNaslov: X\nMolimo.")),
+            ("Izlazimo.\r\n\r\n> Molimo.\r\n>\r\n> Hvala.\r\n", ("Izlazimo.", "> Molimo.\n>\n> Hvala.")),
+            ("On Fri, Mi wrote:\n> Molimo.", ("On Fri, Mi wrote:\n> Molimo.", "")),
+            ("> Kada?\nU petak.", ("> Kada?\nU petak.", "")),
+            ("Izlazimo.", ("Izlazimo.", "")),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(Message(incoming=True, text=text).parts, parts)
+        self.receive(text="Izlazimo na teren.\n\n-----Original Message-----\nMolimo.")
+        page = self.client.get(reverse("admin:reports_message_change", args=[Message.objects.get().pk]))
+        self.assertContains(page, '<div class="letter">Izlazimo na teren.</div>', html=True)
+        self.assertContains(page, "<summary>Prikaži citirane ranije poruke</summary>", html=True)
+
     def test_long_list_has_pages(self):
         Message.objects.bulk_create(
             Message(incoming=False, address="a@b.example", subject=f"Zahtev {number}", sent_at=timezone.now())

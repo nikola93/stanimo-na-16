@@ -32,7 +32,13 @@
   {% elif email.incoming and petition and not email.sender_checked %}
   <p class="notice"><strong>Pošiljalac nije proveren, pa se ovaj imejl ne vidi na sajtu.</strong> Domen pošiljaoca ga nije potpisao, a adresu pošiljaoca svako može da upiše. Ako ste sigurni da je pravi, na primer po broju predmeta, označite to na <a href="{% url 'admin:reports_message_change' email.pk %}">stranici poruke</a>.</p>
   {% endif %}
-  <div class="letter">{{ email.text|default:"(bez teksta)" }}</div>
+  <div class="letter">{{ email.parts.0|default:"(bez teksta)" }}</div>
+  {% if email.parts.1 %}
+  <details class="quoted">
+    <summary>Prikaži citirane ranije poruke</summary>
+    <div class="letter">{{ email.parts.1 }}</div>
+  </details>
+  {% endif %}
   {% if email.request_state %}
   <p class="notice"><strong>{{ email.request_state }}.</strong> Rok za odgovor na zahtev za informacije je 15 dana od prijema. Ustanova može da ga produži na 40 dana ako to javi u tih 15 dana.</p>
   {% endif %}
