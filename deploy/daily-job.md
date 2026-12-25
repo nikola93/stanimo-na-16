@@ -37,7 +37,7 @@ Send JSON. If the API answers 403, or cannot be reached, stop and say so.
 
 ## One answer
 
-A person has pressed "Kreiraj odgovor". Find the emails with `answer_requested: true`, and draft an answer to each, even if one is not really needed. Read the petition and all its emails first. Do nothing else.
+A person has pressed "Kreiraj odgovor". Find the emails with `answer_requested: true`, and draft an answer to each, even if one is not really needed. Read the petition and all its emails first. If we have already answered that email, the person wants one more message: do not repeat what we have written. Do nothing else.
 
 An email can have a `request` instead of a `petition`: the `id` of a message of ours with `is_request: true`, such as a request for information of public importance. Read that message and all others with the same `request` first. If the email gives what we asked for, confirm in a sentence or two that it arrived and thank them. If something that we asked for is missing, name it and ask for it. Do not repeat the names of people from the email, and do not mention the number of a petition.
 

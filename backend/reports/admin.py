@@ -1013,12 +1013,8 @@ class MessageAdmin(MarkReadAdmin):
             return redirect("admin:reports_petition_change", message.letter_of.pk)
         if message:
             context["conversation"] = conversation(message.petition, message)
-            # The assistant drafts only the first answer to an email, see AnswerCreateView.
             context["can_request_draft"] = (
-                can_request_answer()
-                and message.answers
-                and message.answers.can_be_answered_by_assistant
-                and not message.answers.drafts.filter(sent_at__isnull=False).exists()
+                can_request_answer() and message.answers and message.answers.can_be_answered_by_assistant
             )
         response = super().change_view(request, object_id, form_url, context | (extra_context or {}))
         if message:
@@ -1141,8 +1137,8 @@ class MessageAdmin(MarkReadAdmin):
         if "empty_draft" in request.POST:
             # The person has deleted the text on the page of the draft, but has not saved it.
             message.drafts.filter(sent_at=None).update(text="", automatic=False)
-        if message.has_answer:
-            return self.open_answer(message) if message.draft_answer() else here
+        if message.has_written_draft:
+            return self.open_answer(message)
         try:
             request_answer(message)
         except OSError as error:

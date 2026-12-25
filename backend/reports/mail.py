@@ -418,7 +418,13 @@ def conversation(petition=None, message=None):
     opened = message and (message if message in finished else message.answers)
     if not opened and finished:
         opened = finished[-1]
+    # Under a received email are the buttons for an answer to it. When one of ours is open, they are at the end of
+    # the conversation, for the last email from the same address, or else the last one from anybody.
+    received = [email for email in finished if email.incoming and email.address]
+    same_address = [email for email in received if opened and email.address == opened.address]
+    is_ours_open = not (opened and opened.incoming)
     return {
+        "answer_to": next(reversed(same_address or received), None) if is_ours_open else None,
         "petition": petition,
         "petition_open": not opened,
         "emails": finished,

@@ -321,9 +321,9 @@ class Message(models.Model):
         return self.drafts.filter(sent_at=None).first()
 
     @property
-    def has_answer(self):
+    def has_written_draft(self):
         """Not counting an empty draft, which somebody opened and left."""
-        return any(answer.text or answer.sent_at for answer in self.drafts.all())
+        return any(answer.text and not answer.sent_at for answer in self.drafts.all())
 
     @property
     def can_be_answered_by_assistant(self):
@@ -331,10 +331,17 @@ class Message(models.Model):
         return self.incoming and bool(self.petition_id or self.request_id)
 
     @property
+    def is_answer_missing(self):
+        """Whether a person asked the assistant for an answer, and there is still no draft, nor one sent since then."""
+        requested = self.answer_requested_at
+        return bool(requested) and not any(
+            answer.sent_at >= requested if answer.sent_at else answer.text for answer in self.drafts.all()
+        )
+
+    @property
     def is_answer_awaited(self):
         """Whether the assistant is still writing. After a while a person can ask again."""
-        requested = self.answer_requested_at
-        return bool(requested) and timezone.now() - requested < ANSWER_WAIT and not self.has_answer
+        return self.is_answer_missing and timezone.now() - self.answer_requested_at < ANSWER_WAIT
 
     @cached_property
     def parts(self):

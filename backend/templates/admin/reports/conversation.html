@@ -42,36 +42,17 @@
   {% if email.request_state %}
   <p class="notice"><strong>{{ email.request_state }}.</strong> Rok za odgovor na zahtev za informacije je 15 dana od prijema. Ustanova može da ga produži na 40 dana ako to javi u tih 15 dana.</p>
   {% endif %}
-  {% if email.sent_at or petition and email.is_public %}
+  {# Only the emails about a petition are on the page of its case. #}
+  {% if petition %}{% if email.sent_at or email.is_public %}
   {% include "admin/reports/publish.html" with item=email kind="message" %}
-  {% endif %}
+  {% endif %}{% endif %}
   {% if email.attachments.all %}
   <p><strong>Prilozi:</strong> {% for attachment in email.attachments.all %}<a href="{% url 'admin:reports_message_attachment' attachment.pk %}">{{ attachment.name }}</a> ({{ attachment.file.size|filesizeformat }}){% if not forloop.last %}, {% endif %}{% endfor %}<br><span class="help">Preuzmite samo priloge koje očekujete. Niko ih nije proverio na viruse.</span></p>
   {% endif %}
   {# The draft of the answer is open below, with its own buttons. #}
   {% if email.incoming and email.pk != opened_draft.answers_id %}
   <div class="submit-row">
-    {% if email.is_answer_awaited %}
-    {% if debug_sending %}
-    <p role="status" data-awaited><strong>Lokalna verzija: Claude se ne pokreće</strong>, jer radi samo sa pravim sajtom. Nacrt ovde neće stići sam.</p>
-    {% else %}
-    <p role="status" data-awaited><strong>Claude piše odgovor.</strong> Obično traje nekoliko minuta. Stranica se sama osvežava, a možete i da je zatvorite.</p>
-    {% endif %}
-    {% elif email.address %}
-    {% if email.answer_requested_at and not email.has_answer %}<p><strong>Claude nije napravio nacrt na vreme.</strong> Pokušajte ponovo ili napišite odgovor sami.</p>{% endif %}
-    {% if can_request_answer and email.can_be_answered_by_assistant and not email.has_answer %}
-    <form method="post" action="{% url 'admin:reports_message_request_answer' email.pk %}">
-      {% csrf_token %}
-      <button type="submit" class="button">Kreiraj odgovor</button>
-    </form>
-    {% endif %}
-    {% if not email.has_answer or not email.draft_answer %}
-    <form method="post" action="{% url 'admin:reports_message_answer' email.pk %}">
-      {% csrf_token %}
-      <button type="submit" class="button{% if can_request_answer and email.can_be_answered_by_assistant and not email.has_answer %} secondary{% endif %}">Odgovori</button>
-    </form>
-    {% endif %}
-    {% endif %}
+    {% include "admin/reports/answer_buttons.html" %}
     {% if email != original or not original.incoming %}<a href="{% url 'admin:reports_message_change' email.pk %}">Promeni predstavku ili obriši poruku</a>{% endif %}
   </div>
   {% endif %}
@@ -79,7 +60,21 @@
 {% endfor %}
 
 {% for draft in conversation.drafts %}
+{# "Odgovori" opens an empty draft of an answer. #}
+{% if draft.text or not draft.answers_id or draft.answers.is_answer_awaited %}
 <p class="draft"><strong>{{ draft.state }} {% if draft.answers_id %}odgovora{% else %}poruke{% endif %}</strong>, još nije poslat. <a href="{% url 'admin:reports_message_change' draft.pk %}">Otvori nacrt</a></p>
+{% endif %}
 {% endfor %}
+
+{% if not opened_draft %}{% with email=conversation.answer_to %}
+{% if email and not email.has_written_draft %}
+<div class="answer-to">
+  <p>Odgovor na poruku: <strong>{{ email.name|default:email.address }}</strong>, {{ email.created_at|date:"j.n.Y. H:i" }}</p>
+  <div class="submit-row">
+    {% include "admin/reports/answer_buttons.html" %}
+  </div>
+</div>
+{% endif %}
+{% endwith %}{% endif %}
 {% endwith %}
 </div>

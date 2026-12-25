@@ -209,11 +209,16 @@ class AnswerCreateView(AssistantView):
         message = get_object_or_404(incoming, pk=serializer.validated_data["message"])
         if not message.can_be_answered_by_assistant:
             return Response({"detail": "This email has no petition and no request."}, status=404)
-        answer = message.drafts.select_for_update().first()
+        answer = message.drafts.select_for_update().filter(sent_at=None).first()
+        if answer:
+            has_answer = bool(answer.text)
+        else:
+            # After we have answered, only a person can ask for one more.
+            has_answer = message.drafts.exists() and not message.is_answer_missing
+        if has_answer:
+            return Response({"detail": "This email already has an answer."}, status=409)
         if not answer:
             answer = make_answer(message, serializer.validated_data["text"], automatic=True)
-        elif answer.text or answer.sent_at:
-            return Response({"detail": "This email already has an answer."}, status=409)
         else:
             # Somebody has opened an answer, but has not written anything.
             answer.text = serializer.validated_data["text"]

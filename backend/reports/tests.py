@@ -1307,16 +1307,65 @@ class MailTests(TestCase):
         answer.refresh_from_db()
         self.assertEqual((answer.text, answer.automatic), ("", False))
 
-        # An answer that was sent stays, and there is no button for another one.
-        Message.objects.filter(pk=answer.pk).update(text="Poslato.", sent_at=timezone.now())
-        Message.objects.filter(pk=received.pk).update(answer_requested_at=None)
-        second = make_answer(received)
-        page = reverse("admin:reports_message_change", args=[second.pk])
-        self.assertNotContains(self.client.get(page), 'id="request_form"')
-        self.client.post(url, {"empty_draft": "1"})
+    @override_settings(
+        ASSISTANT_KEY="secret-key", ASSISTANT_FIRE_URL="https://example.com/fire", ASSISTANT_FIRE_TOKEN="fire-token"
+    )
+    @patch("reports.mail.urlopen")
+    def test_one_more_answer_after_the_first_is_sent(self, urlopen):
+        self.receive()
+        received = Message.objects.get()
+        sent = make_answer(received, "Poslato.")
+        Message.objects.filter(pk=sent.pk).update(sent_at=timezone.now())
+        data = {"message": received.pk, "text": "Još nešto."}
+        options = {"headers": {"Authorization": "Bearer secret-key"}, "content_type": "application/json"}
+
+        # The daily job does not write a second one by itself.
+        self.assertEqual(self.client.post(reverse("assistant-answers"), data, **options).status_code, 409)
+
+        # The buttons are also on the pages where our email is the open one.
+        url = reverse("admin:reports_message_request_answer", args=[received.pk])
+        page = reverse("admin:reports_message_change", args=[sent.pk])
+        for address in (page, reverse("admin:reports_petition_change", args=[self.petition.pk])):
+            response = self.client.get(address)
+            self.assertEqual(response.context["conversation"]["answer_to"], received)
+            self.assertContains(response, "Odgovor na poruku:")
+            self.assertContains(response, f'action="{url}"', count=2)
+        # Under the received email they are only there.
+        response = self.client.get(reverse("admin:reports_message_change", args=[received.pk]))
+        self.assertContains(response, f'action="{url}"', count=1)
+
+        # An empty draft that somebody left does not hide them, and has the button too.
+        self.client.post(reverse("admin:reports_message_answer", args=[received.pk]))
+        draft = Message.objects.get(incoming=False, sent_at=None)
+        self.assertContains(self.client.get(page), f'action="{url}"', count=2)
+        self.assertNotContains(self.client.get(page), "Otvori nacrt")
+        draft_page = reverse("admin:reports_message_change", args=[draft.pk])
+        self.assertContains(self.client.get(draft_page), 'id="request_form"')
+        self.assertNotContains(self.client.get(draft_page), "Odgovor na poruku:")
+
+        self.assertRedirects(self.client.post(url, {"empty_draft": "1"}), f"{draft_page}#answer")
         urlopen.assert_called_once()
-        answer.refresh_from_db()
-        self.assertEqual(answer.text, "Poslato.")
+        self.assertContains(self.client.get(draft_page), "Claude piše odgovor")
+        self.assertContains(self.client.get(page), "Otvori nacrt")
+        # Also if the person has deleted the draft in the meantime.
+        draft.delete()
+        self.assertEqual(self.client.post(reverse("assistant-answers"), data, **options).status_code, 201)
+        self.assertEqual(self.client.post(reverse("assistant-answers"), data, **options).status_code, 409)
+
+        sent.refresh_from_db()
+        self.assertEqual(sent.text, "Poslato.")
+        response = self.client.get(page)
+        self.assertContains(response, "Otvori nacrt")
+        self.assertNotContains(response, f'action="{url}"')
+
+    def test_only_the_emails_about_a_petition_are_said_to_be_public(self):
+        sent = {"incoming": False, "address": "a@b.example", "subject": "Naslov", "sent_at": timezone.now()}
+        for petition in (None, self.petition):
+            message = Message.objects.create(petition=petition, **sent)
+            page = self.client.get(reverse("admin:reports_message_change", args=[message.pk]))
+            self.assertEqual(
+                reverse("admin:reports_message_publish", args=[message.pk]) in page.content.decode(), bool(petition)
+            )
 
     @override_settings(ASSISTANT_FIRE_URL="https://example.com/fire", ASSISTANT_FIRE_TOKEN="fire-token")
     @patch("reports.mail.urlopen", side_effect=URLError("no network"))
