@@ -44,10 +44,6 @@ The tests ignore the keys and addresses in `.docker.env` (`backend/config/test_r
 
 GitHub runs both for every push and pull request (`.github/workflows/tests.yml`), and also checks that every change of a model has its migration and that the static files can be collected.
 
-## Preview on GitHub Pages
-
-Every push to `main` publishes the frontend to https://nikola93.github.io/stanimo-na-16/ (`.github/workflows/pages.yml`). GitHub Pages has no backend, so this preview says on the report page that reports are not sent or stored, and shows only the first cases, without changes made in the admin. It also asks search engines not to index it.
-
 ## Deployment
 
 `deploy/` has the configuration for a Debian 13 server that already runs nginx, PostgreSQL 17 and certbot, possibly with other sites, and is behind Cloudflare.
@@ -197,7 +193,7 @@ The search uses the public [Nominatim](https://nominatim.org/) server, which has
 
 The map offers a satellite view when `VITE_SATELLITE_TILES` is set. Locally, `docker-compose.dev.yml` sets it to the World Imagery tiles of Esri. A public site needs an API key from a free [ArcGIS Location Platform](https://location.arcgis.com/) account.
 
-The preview on GitHub Pages takes the key from the repository secret `ESRI_API_KEY`, and has no satellite view without it. Visitors can see the key in the page, so give it only the Basemaps privilege and limit its referrer URLs to the address of the site. A key is valid for up to one year. After replacing it, run the workflow again.
+Visitors can see the key in the page, so give it only the Basemaps privilege and limit its referrer URLs to the address of the site. A key is valid for up to one year.
 
 ### Anonymity
 
