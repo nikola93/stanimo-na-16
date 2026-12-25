@@ -80,7 +80,7 @@
     </div>
     {# Shown by message.js while there is no text. #}
     <div id="empty-answer" role="status" hidden>
-      <p><strong>{% if original.answers_id %}Odgovor je prazan.</strong> Napišite ga{% else %}Poruka je prazna.</strong> Napišite je{% endif %}{% if can_request_draft %} ili neka ga napiše Claude{% endif %}.{% if can_request_answer and not original.petition %} Claude može da ga napiše tek kada za primljenu poruku izaberete predstavku.{% endif %}</p>
+      <p><strong>{% if original.answers_id %}Odgovor je prazan.</strong> Napišite ga{% else %}Poruka je prazna.</strong> Napišite je{% endif %}{% if can_request_draft %} ili neka ga napiše Claude{% endif %}.{% if can_request_answer and original.answers and not original.answers.can_be_answered_by_assistant %} Claude može da ga napiše tek kada za primljenu poruku izaberete predstavku ili našu poruku na koju se odnosi.{% endif %}</p>
       {% if can_request_draft %}<button type="submit" class="button" form="request_form">Kreiraj odgovor</button>{% endif %}
     </div>
     {% if debug_sending %}

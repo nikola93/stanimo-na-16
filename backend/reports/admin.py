@@ -1016,8 +1016,8 @@ class MessageAdmin(MarkReadAdmin):
             # The assistant drafts only the first answer to an email, see AnswerCreateView.
             context["can_request_draft"] = (
                 can_request_answer()
-                and message.petition
                 and message.answers
+                and message.answers.can_be_answered_by_assistant
                 and not message.answers.drafts.filter(sent_at__isnull=False).exists()
             )
         response = super().change_view(request, object_id, form_url, context | (extra_context or {}))
@@ -1128,11 +1128,11 @@ class MessageAdmin(MarkReadAdmin):
         """Asks the assistant to draft an answer. It appears later, so the page shows that it is being written."""
         if request.method != "POST":
             return HttpResponseNotAllowed(["POST"])
-        message = get_object_or_404(Message, pk=pk, incoming=True, petition__isnull=False)
+        message = get_object_or_404(Message, pk=pk, incoming=True)
         if not self.has_change_permission(request, message):
             raise PermissionDenied
         here = redirect("admin:reports_message_change", message.pk)
-        if not can_request_answer():
+        if not can_request_answer() or not message.can_be_answered_by_assistant:
             return here
         if "empty_draft" in request.POST:
             # The person has deleted the text on the page of the draft, but has not saved it.

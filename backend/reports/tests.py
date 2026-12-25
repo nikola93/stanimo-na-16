@@ -1249,6 +1249,37 @@ class MailTests(TestCase):
         self.assertContains(response, "Claude nije napravio nacrt na vreme")
         self.assertContains(response, "Kreiraj odgovor")
 
+    @override_settings(
+        ASSISTANT_KEY="secret-key", ASSISTANT_FIRE_URL="https://example.com/fire", ASSISTANT_FIRE_TOKEN="fire-token"
+    )
+    @patch("reports.mail.urlopen")
+    def test_assistant_answers_a_reply_to_a_request_but_not_a_stranger(self, urlopen):
+        headers = {"Authorization": "Bearer secret-key"}
+        request = Message.objects.create(incoming=False, subject="Zahtev", sent_at=timezone.now())
+        reply, stranger = (
+            Message.objects.create(incoming=True, address="a@b.example", subject="Re", text="Dopis.", request=about)
+            for about in (request, None)
+        )
+        for message, allowed in ((stranger, False), (reply, True)):
+            with self.subTest(allowed=allowed):
+                self.client.post(reverse("admin:reports_message_answer", args=[message.pk]))
+                draft = message.drafts.get()
+                pages = [reverse("admin:reports_message_change", args=[pk]) for pk in (message.pk, draft.pk)]
+                for page in pages:
+                    self.assertEqual("Kreiraj odgovor" in self.client.get(page).content.decode(), allowed)
+                self.assertEqual("tek kada za primljenu" in self.client.get(pages[1]).content.decode(), not allowed)
+                self.client.post(reverse("admin:reports_message_request_answer", args=[message.pk]))
+                self.assertEqual(urlopen.call_count, int(allowed))
+                data = {"message": message.pk, "text": "Hvala."}
+                created = self.client.post(
+                    reverse("assistant-answers"), data, headers=headers, content_type="application/json"
+                )
+                self.assertEqual(created.status_code, 201 if allowed else 404)
+        overview = self.client.get(reverse("assistant"), headers=headers).json()
+        listed = {item["id"]: item for item in overview["messages"]}
+        self.assertTrue(listed[request.pk]["is_request"])
+        self.assertEqual(listed[reply.pk]["request"], request.pk)
+
     @override_settings(ASSISTANT_FIRE_URL="https://example.com/fire", ASSISTANT_FIRE_TOKEN="fire-token")
     @patch("reports.mail.urlopen")
     def test_button_on_an_emptied_draft(self, urlopen):

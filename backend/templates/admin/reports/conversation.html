@@ -58,7 +58,7 @@
     {% endif %}
     {% elif email.address %}
     {% if email.answer_requested_at and not email.has_answer %}<p><strong>Claude nije napravio nacrt na vreme.</strong> Pokušajte ponovo ili napišite odgovor sami.</p>{% endif %}
-    {% if can_request_answer and petition and not email.has_answer %}
+    {% if can_request_answer and email.can_be_answered_by_assistant and not email.has_answer %}
     <form method="post" action="{% url 'admin:reports_message_request_answer' email.pk %}">
       {% csrf_token %}
       <button type="submit" class="button">Kreiraj odgovor</button>
@@ -67,7 +67,7 @@
     {% if not email.draft_answer %}
     <form method="post" action="{% url 'admin:reports_message_answer' email.pk %}">
       {% csrf_token %}
-      <button type="submit" class="button{% if can_request_answer and petition and not email.has_answer %} secondary{% endif %}">Odgovori</button>
+      <button type="submit" class="button{% if can_request_answer and email.can_be_answered_by_assistant and not email.has_answer %} secondary{% endif %}">Odgovori</button>
     </form>
     {% endif %}
     {% endif %}

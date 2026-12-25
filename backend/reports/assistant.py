@@ -89,6 +89,8 @@ def describe_message(message):
     return {
         "id": message.pk,
         "petition": message.petition_id,
+        "request": message.request_id,
+        "is_request": message.is_request,
         "state": message.state,
         "address": message.address,
         "is_from_recipient": message.is_from_recipient,
@@ -203,8 +205,10 @@ class AnswerCreateView(AssistantView):
         serializer = AnswerSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         # Locked, so that the same email does not get two drafts.
-        incoming = Message.objects.select_for_update().filter(incoming=True, petition__isnull=False)
+        incoming = Message.objects.select_for_update().filter(incoming=True)
         message = get_object_or_404(incoming, pk=serializer.validated_data["message"])
+        if not message.can_be_answered_by_assistant:
+            return Response({"detail": "This email has no petition and no request."}, status=404)
         answer = message.drafts.select_for_update().first()
         if not answer:
             answer = make_answer(message, serializer.validated_data["text"], automatic=True)

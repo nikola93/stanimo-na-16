@@ -326,6 +326,11 @@ class Message(models.Model):
         return any(answer.text or answer.sent_at for answer in self.drafts.all())
 
     @property
+    def can_be_answered_by_assistant(self):
+        """Only an email about a petition or a request of ours. The others are from anybody, about anything."""
+        return self.incoming and bool(self.petition_id or self.request_id)
+
+    @property
     def is_answer_awaited(self):
         """Whether the assistant is still writing. After a while a person can ask again."""
         requested = self.answer_requested_at

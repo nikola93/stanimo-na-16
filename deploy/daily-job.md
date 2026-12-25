@@ -32,16 +32,18 @@ Send JSON. If the API answers 403, or cannot be reached, stop and say so.
 
 1. **Reports without a petition** (`petition` is null). A report can have only one. Leave out the ones that are clearly not about a building, and say why. Draft a petition only when the report is enough for an inspection to act: the building can be found (a name and an address, or a place on the map), and the report says what was seen and where on the building. A fear without anything seen, or a photo without a building, is not enough, and neither is a report that only names a problem in a word. Do not draft a petition for such a report; name it in your summary under "Nedovoljno za predstavku", with what is missing. A later report about the same building can complete it, so check these again each day together with the new ones. Put reports about the same building into one petition; `similar` is only a hint, so compare the names, addresses and descriptions. Draft the petition, then read its text and correct it: fix the spelling, take out what can reveal the sender, and keep what was reported. Leave the articles of the law and the structure as they are. Leave the parts in square brackets that only a person can fill in.
 2. **Cases.** Every petition belongs to a case, and one building has one case. Before you draft a petition, read all `cases`: their titles, places and summaries can name the building in another way than the report. If one of them is about the same building, send its `case`. If a report already has one, leave `case` out. A similar name in another place is another building. If you are not sure, leave `case` out and say in the summary which case it could be. A person can change it in the draft.
-3. **Emails.** For each email from the last day, find out what the inspection says. Draft an answer only if one is needed: they ask for something, say that they are not responsible, or refuse without a reason. A confirmation or a date of a visit needs no answer. Do not draft one if the email already has an answer, has no petition, or is not from the recipient.
+3. **Emails.** For each email from the last day, find out what the inspection says. Draft an answer only if one is needed: they ask for something, say that they are not responsible, or refuse without a reason. A confirmation or a date of a visit needs no answer. Do not draft one if the email already has an answer, has no petition, or is not from the recipient. Emails with a `request` and no `petition` are answered only when a person asks, see the next part.
 4. **Silence.** Name each petition that was sent more than 30 days ago and has no email from the inspection.
 
 ## One answer
 
 A person has pressed "Kreiraj odgovor". Find the emails with `answer_requested: true`, and draft an answer to each, even if one is not really needed. Read the petition and all its emails first. Do nothing else.
 
+An email can have a `request` instead of a `petition`: the `id` of a message of ours with `is_request: true`, such as a request for information of public importance. Read that message and all others with the same `request` first. If the email gives what we asked for, confirm in a sentence or two that it arrived and thank them. If something that we asked for is missing, name it and ask for it. Do not repeat the names of people from the email, and do not mention the number of a petition.
+
 ## How to write
 
-Write in Serbian, in the Latin script, formally and briefly, in the first person plural. An answer starts with "Poštovani," and ends with "Bezbedna gradnja". Name the number of the petition. Ask for one clear thing, if there is something to ask for.
+Write in Serbian, in the Latin script, formally and briefly, in the first person plural. An answer starts with "Poštovani," and ends with "Bezbedna gradnja". Name the number of the petition, if there is one, or the number that the office gave the case. Ask for one clear thing, if there is something to ask for.
 
 ## Your summary
 
