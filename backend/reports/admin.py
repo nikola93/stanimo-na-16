@@ -1102,13 +1102,17 @@ class MessageAdmin(MarkReadAdmin):
         """Opens the draft of an answer to a received email, and makes it first if there is none."""
         if request.method != "POST":
             return HttpResponseNotAllowed(["POST"])
+        message = get_object_or_404(Message, pk=pk, incoming=True)
+        if not self.has_change_permission(request, message):
+            raise PermissionDenied
+        return self.open_answer(message)
+
+    def open_answer(self, message):
         with transaction.atomic():
             # Locked, so that a double click does not make two drafts.
-            message = get_object_or_404(Message.objects.select_for_update(), pk=pk, incoming=True)
-            if not self.has_change_permission(request, message):
-                raise PermissionDenied
+            message = Message.objects.select_for_update().get(pk=message.pk)
             answer = message.draft_answer() or make_answer(message)
-        return redirect("admin:reports_message_change", answer.pk)
+        return redirect(f"{reverse('admin:reports_message_change', args=[answer.pk])}#answer")
 
     def new_view(self, request, petition_pk):
         """Opens the draft of a message about a sent petition, and makes it first if there is none."""
@@ -1125,7 +1129,7 @@ class MessageAdmin(MarkReadAdmin):
         return redirect("admin:reports_message_change", message.pk)
 
     def request_answer_view(self, request, pk):
-        """Asks the assistant to draft an answer. It appears later, so the page shows that it is being written."""
+        """Asks the assistant to draft an answer, and opens the empty draft. The text appears there when it is ready."""
         if request.method != "POST":
             return HttpResponseNotAllowed(["POST"])
         message = get_object_or_404(Message, pk=pk, incoming=True)
@@ -1138,7 +1142,7 @@ class MessageAdmin(MarkReadAdmin):
             # The person has deleted the text on the page of the draft, but has not saved it.
             message.drafts.filter(sent_at=None).update(text="", automatic=False)
         if message.has_answer:
-            return here
+            return self.open_answer(message) if message.draft_answer() else here
         try:
             request_answer(message)
         except OSError as error:
@@ -1147,7 +1151,8 @@ class MessageAdmin(MarkReadAdmin):
                 request,
                 f"Claude trenutno ne može da se pokrene. Pokušajte kasnije ili napišite odgovor sami. Greška: {error}",
             )
-        return here
+            return here
+        return self.open_answer(message)
 
     def attachment_view(self, request, pk):
         if not self.has_view_permission(request):

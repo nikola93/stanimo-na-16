@@ -1179,7 +1179,7 @@ class MailTests(TestCase):
             response = self.client.post(reverse("admin:reports_message_answer", args=[received.pk]))
         answer = Message.objects.get(incoming=False)
         url = reverse("admin:reports_message_change", args=[answer.pk])
-        self.assertRedirects(response, url)
+        self.assertRedirects(response, f"{url}#answer")
         self.assertContains(
             self.client.post(url, {"subject": "Re: A", "text": "[datum]", "_send": ""}), "Dopunite delove"
         )
@@ -1231,23 +1231,31 @@ class MailTests(TestCase):
         url = reverse("admin:reports_message_request_answer", args=[received.pk])
         self.assertContains(self.client.get(page), "Kreiraj odgovor")
 
+        # It opens the draft, where the text appears when it is ready.
+        draft = received.drafts.get()
+        draft_page = reverse("admin:reports_message_change", args=[draft.pk])
         for _ in range(2):
-            self.assertRedirects(self.client.post(url), page)
+            self.assertRedirects(self.client.post(url), f"{draft_page}#answer")
 
         [call] = urlopen.call_args_list
         request = call.args[0]
         self.assertEqual(request.get_header("Authorization"), "Bearer fire-token")
         self.assertEqual(json.loads(request.data), {"text": f"Draft an answer to email {received.pk}."})
-        self.assertContains(self.client.get(page), "Claude piše odgovor")
+        for address in (page, draft_page):
+            self.assertContains(self.client.get(address), "Claude piše odgovor", count=1)
+        self.assertContains(self.client.get(draft_page), 'id="empty-answer" role="status" hidden data-awaited')
         with override_settings(ASSISTANT_KEY="secret-key"):
             overview = self.client.get(reverse("assistant"), headers={"Authorization": "Bearer secret-key"})
         requested = [listed["id"] for listed in overview.json()["messages"] if listed["answer_requested"]]
         self.assertEqual(requested, [received.pk])
 
         Message.objects.update(answer_requested_at=timezone.now() - timedelta(hours=1))
-        response = self.client.get(page)
-        self.assertContains(response, "Claude nije napravio nacrt na vreme")
-        self.assertContains(response, "Kreiraj odgovor")
+        for address in (page, draft_page):
+            response = self.client.get(address)
+            self.assertContains(response, "Claude nije napravio nacrt na vreme", count=1)
+            self.assertContains(response, "Kreiraj odgovor", count=1)
+        # Also with an empty draft, a person can still write the answer.
+        self.assertContains(self.client.get(page), ">Odgovori</button>")
 
     @override_settings(
         ASSISTANT_KEY="secret-key", ASSISTANT_FIRE_URL="https://example.com/fire", ASSISTANT_FIRE_TOKEN="fire-token"

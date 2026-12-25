@@ -19,6 +19,39 @@ if (form) {
   }
   text.addEventListener('input', showEmpty)
 
+  // While the assistant writes, the page of the draft is read again until it has the text.
+  const awaitText = async () => {
+    const empty = document.getElementById('empty-answer')
+    if (!('awaited' in empty.dataset)) return
+    let page
+    try {
+      const response = await fetch(location.href)
+      if (response.ok) page = new DOMParser().parseFromString(await response.text(), 'text/html')
+    } catch {
+      // No connection. It is tried again.
+    }
+    const newEmpty = page?.getElementById('empty-answer')
+    if (page && !newEmpty) return // Signed out, or the draft is sent or deleted.
+    if (!page || 'awaited' in newEmpty.dataset) {
+      setTimeout(awaitText, 5000)
+      return
+    }
+    const written = page.getElementById('id_text').value
+    if (written && text.value.trim()) {
+      // Never over what a person has written.
+      document.getElementById('answer-kept').hidden = false
+    } else if (written) {
+      text.value = written
+      document.getElementById('answer-written').hidden = false
+    }
+    // Now it says that the answer is empty, or that it was not written in time.
+    text.removeAttribute('placeholder')
+    delete empty.dataset.awaited
+    empty.replaceChildren(...newEmpty.childNodes)
+    showEmpty()
+  }
+  setTimeout(awaitText, 5000)
+
   document.getElementById('send')?.addEventListener('click', () => {
     if (!form.reportValidity()) return
     // Only a message that answers no email has a choice of recipients.

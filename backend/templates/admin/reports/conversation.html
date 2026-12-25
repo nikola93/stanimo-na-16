@@ -48,7 +48,8 @@
   {% if email.attachments.all %}
   <p><strong>Prilozi:</strong> {% for attachment in email.attachments.all %}<a href="{% url 'admin:reports_message_attachment' attachment.pk %}">{{ attachment.name }}</a> ({{ attachment.file.size|filesizeformat }}){% if not forloop.last %}, {% endif %}{% endfor %}<br><span class="help">Preuzmite samo priloge koje očekujete. Niko ih nije proverio na viruse.</span></p>
   {% endif %}
-  {% if email.incoming %}
+  {# The draft of the answer is open below, with its own buttons. #}
+  {% if email.incoming and email.pk != opened_draft.answers_id %}
   <div class="submit-row">
     {% if email.is_answer_awaited %}
     {% if debug_sending %}
@@ -64,7 +65,7 @@
       <button type="submit" class="button">Kreiraj odgovor</button>
     </form>
     {% endif %}
-    {% if not email.draft_answer %}
+    {% if not email.has_answer or not email.draft_answer %}
     <form method="post" action="{% url 'admin:reports_message_answer' email.pk %}">
       {% csrf_token %}
       <button type="submit" class="button{% if can_request_answer and email.can_be_answered_by_assistant and not email.has_answer %} secondary{% endif %}">Odgovori</button>

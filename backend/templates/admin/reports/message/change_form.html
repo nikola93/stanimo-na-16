@@ -11,10 +11,14 @@
 {% with form=adminform.form %}
 <div id="content-main" class="petition">
 {% if original.automatic and not original.sent_at %}
-  <p class="notice"><strong>Automatski nacrt.</strong> Pripremio ga je dnevni posao i niko ga još nije pregledao. Proverite prepisku i ceo tekst. Kada ga sačuvate, dnevni posao ga više ne menja.</p>
+  <p class="notice"><strong>Automatski nacrt.</strong> Napisao ga je Claude i niko ga još nije pregledao. Proverite prepisku i ceo tekst. Kada ga sačuvate, Claude ga više ne menja.</p>
 {% endif %}
   <h2>Prepiska</h2>
+  {% if original.sent_at %}
   {% include "admin/reports/conversation.html" %}
+  {% else %}
+  {% include "admin/reports/conversation.html" with opened_draft=original %}
+  {% endif %}
 
 {% if original.incoming %}
   <h2>Na šta se odnosi</h2>
@@ -45,7 +49,7 @@
     </div>
   </form>
 {% elif not original.sent_at %}
-  <h2>{% if original.answers_id %}Odgovor{% else %}Poruka{% endif %}</h2>
+  <h2 id="answer">{% if original.answers_id %}Odgovor{% else %}Poruka{% endif %}</h2>
   <form method="post" id="answer_form">
     {% csrf_token %}
     {# Enter in a field uses the first button of the form. #}
@@ -76,13 +80,25 @@
       <label for="id_text">Tekst</label>
       <p class="help">Pošiljalac je {{ sender }}. Ne otkrivajte ko je poslao prijavu.</p>
       {{ form.text.errors }}
-      <textarea name="text" id="id_text" rows="14" required>{{ form.text.value|default:"" }}</textarea>
+      <textarea name="text" id="id_text" rows="14" required{% if original.answers.is_answer_awaited %} placeholder="Ovde će se pojaviti odgovor koji piše Claude."{% endif %}>{{ form.text.value|default:"" }}</textarea>
     </div>
     {# Shown by message.js while there is no text. #}
-    <div id="empty-answer" role="status" hidden>
+    <div id="empty-answer" role="status" hidden{% if original.answers.is_answer_awaited %} data-awaited{% endif %}>
+      {% if original.answers.is_answer_awaited %}
+      {% if debug_sending %}
+      <p><strong>Lokalna verzija: Claude se ne pokreće</strong>, jer radi samo sa pravim sajtom. Tekst ovde neće stići sam.</p>
+      {% else %}
+      <p><strong>Claude piše odgovor.</strong> Obično traje nekoliko minuta. Tekst će se sam upisati ovde, a stranicu možete i da zatvorite.</p>
+      {% endif %}
+      {% else %}
+      {% if original.answers.answer_requested_at %}<p><strong>Claude nije napravio nacrt na vreme.</strong></p>{% endif %}
       <p><strong>{% if original.answers_id %}Odgovor je prazan.</strong> Napišite ga{% else %}Poruka je prazna.</strong> Napišite je{% endif %}{% if can_request_draft %} ili neka ga napiše Claude{% endif %}.{% if can_request_answer and original.answers and not original.answers.can_be_answered_by_assistant %} Claude može da ga napiše tek kada za primljenu poruku izaberete predstavku ili našu poruku na koju se odnosi.{% endif %}</p>
       {% if can_request_draft %}<button type="submit" class="button" form="request_form">Kreiraj odgovor</button>{% endif %}
+      {% endif %}
     </div>
+    {# Shown by message.js when the text arrives. #}
+    <p class="notice" id="answer-written" role="status" hidden><strong>Claude je napisao odgovor.</strong> Proverite ceo tekst pre slanja.</p>
+    <p class="notice" id="answer-kept" role="status" hidden><strong>Claude je napisao odgovor, ali ste vi već počeli svoj.</strong> Vaš tekst je ostao. Ako hoćete Claudeov, osvežite stranicu bez čuvanja.</p>
     {% if debug_sending %}
     <p class="notice"><strong>Lokalna verzija:</strong> ništa se ne šalje, imejlovi se čuvaju u folderu backend/media/emails.</p>
     {% elif not can_send %}
